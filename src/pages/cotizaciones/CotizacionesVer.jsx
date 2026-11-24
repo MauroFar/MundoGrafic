@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { FaEye, FaEdit, FaTrash, FaDownload, FaEnvelope, FaEnvelopeOpen, FaCheck, FaUserFriends, FaTools, FaHistory, FaTimes, FaUser, FaCalendar, FaFileAlt, FaDollarSign } from 'react-icons/fa';
+import { FaEye, FaEdit, FaTrash, FaDownload, FaEnvelope, FaEnvelopeOpen, FaCheck, FaUserFriends, FaPlus, FaHistory, FaTimes, FaUser, FaCalendar, FaFileAlt, FaDollarSign } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { generarVistaPreviaPDF } from '../../services/cotizacionPreviewService';
 import { usePermisos } from '../../hooks/usePermisos';
@@ -95,8 +95,9 @@ function CotizacionesVer() {
   const [productosCotizacion, setProductosCotizacion] = useState([]);
   const [selectedProductos, setSelectedProductos] = useState([]);
   const [cotizacionSeleccionada, setCotizacionSeleccionada] = useState(null);
-  const [showTipoOrdenModal, setShowTipoOrdenModal] = useState(false);
-  const [tipoOrdenSeleccionado, setTipoOrdenSeleccionado] = useState(null); // 'offset' | 'digital'
+  const [showPedidoModal, setShowPedidoModal] = useState(false);
+  const [creandoPedido, setCreandoPedido] = useState(false);
+  const [pedidoForm, setPedidoForm] = useState({});
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [cotizacionToDelete, setCotizacionToDelete] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -900,25 +901,49 @@ function CotizacionesVer() {
     cargarCotizaciones(true, null, nuevoTipo, 1);
   };
 
-  const irACrearOrdenTrabajo = (cotizacionId, state) => {
-    const params = new URLSearchParams({ cotizacionId: String(cotizacionId) });
-    navigate(`/ordendeTrabajo/crear?${params.toString()}`, { state });
+  const abrirFormularioPedido = (cotizacion, productos) => {
+    const hoy = new Date();
+    const fechaHoy = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    const responsable = localStorage.getItem('nombre_completo') ||
+      [localStorage.getItem('nombre'), localStorage.getItem('apellido')].filter(Boolean).join(' ').trim();
+    const descripcion = productos.map((producto) => {
+      const detalle = limpiarHTML(producto.detalle);
+      return `${detalle}${producto.cantidad != null ? ` (Cantidad: ${producto.cantidad})` : ''}`;
+    }).filter(Boolean).join('\n');
+    const cantidad = productos.reduce((total, producto) => {
+      const valor = Number(producto.cantidad);
+      return total + (Number.isFinite(valor) ? valor : 0);
+    }, 0);
+
+    setCotizacionSeleccionada(cotizacion);
+    setPedidoForm({
+      fecha_ingreso_pedido: fechaHoy,
+      fecha_aprobacion: '',
+      fecha_entrega: '',
+      responsable,
+      cliente: cotizacion.empresa_cliente || cotizacion.nombre_cliente || '',
+      cliente_id: cotizacion.cliente_id ?? null,
+      descripcion_producto: descripcion,
+      cantidad: String(cantidad),
+      no_oc: '',
+      no_factura: '',
+      observaciones: cotizacion.observaciones || '',
+    });
+    setShowProductoModal(false);
+    setShowPedidoModal(true);
   };
 
-  const generarOrdenTrabajo = async (cotizacionId) => {
-    // Paso 1: seleccionar tipo de orden primero
-    setCotizacionSeleccionada(cotizacionId);
-    setShowTipoOrdenModal(true);
-  };
+  const generarPedido = async (cotizacion) => {
+    const tipoCotizacion = String(cotizacion.tipo_cotizacion || '').trim().toLowerCase();
+    if (!['offset', 'digital'].includes(tipoCotizacion)) {
+      toast.error('La cotización no tiene un tipo válido (Offset o Digital).');
+      return;
+    }
 
-  // Continuar flujo después de elegir tipo de orden
-  const continuarGeneracionOrden = async (tipoSeleccionado) => {
     try {
-      setTipoOrdenSeleccionado(tipoSeleccionado);
-      setShowTipoOrdenModal(false);
       setLoading(true);
       const token = localStorage.getItem("token");
-      const response = await fetch(`${apiUrl}/api/cotizacionesDetalles/${cotizacionSeleccionada}`, {
+      const response = await fetch(`${apiUrl}/api/cotizacionesDetalles/${cotizacion.id}`, {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
@@ -927,13 +952,14 @@ function CotizacionesVer() {
       if (!response.ok) throw new Error("No se pudieron obtener los productos de la cotización");
       const detalles = await response.json();
       if (Array.isArray(detalles) && detalles.length > 1) {
+        setCotizacionSeleccionada(cotizacion);
         setProductosCotizacion(detalles);
         setSelectedProductos([]);
         setShowProductoModal(true);
       } else if (Array.isArray(detalles) && detalles.length === 1) {
-        irACrearOrdenTrabajo(cotizacionSeleccionada, { producto: detalles[0], tipoOrden: tipoSeleccionado });
+        abrirFormularioPedido(cotizacion, detalles);
       } else {
-        toast.error('La cotización no tiene productos para generar orden de trabajo.');
+        toast.error('La cotización no tiene productos para crear el pedido.');
       }
     } catch (error) {
       toast.error(error.message || 'Error al obtener los productos de la cotización.');
@@ -942,13 +968,8 @@ function CotizacionesVer() {
     }
   };
 
-  // Función para manejar la selección de producto en el modal
   const handleSeleccionarProducto = (producto) => {
-    // Selección individual: navegar inmediatamente (comportamiento previo)
-    setShowProductoModal(false);
-    if (cotizacionSeleccionada && producto) {
-      irACrearOrdenTrabajo(cotizacionSeleccionada, { producto, id_detalle_cotizacion: producto.id, tipoOrden: tipoOrdenSeleccionado });
-    }
+    if (cotizacionSeleccionada && producto) abrirFormularioPedido(cotizacionSeleccionada, [producto]);
   };
 
   const toggleSeleccionProducto = (producto) => {
@@ -961,9 +982,69 @@ function CotizacionesVer() {
 
   const handleAgregarSeleccionados = () => {
     if (!cotizacionSeleccionada || selectedProductos.length === 0) return;
-    setShowProductoModal(false);
-    // Navegar con array de productos en el state
-    irACrearOrdenTrabajo(cotizacionSeleccionada, { productos: selectedProductos, tipoOrden: tipoOrdenSeleccionado });
+    abrirFormularioPedido(cotizacionSeleccionada, selectedProductos);
+  };
+
+  const guardarPedidoDesdeCotizacion = async (event) => {
+    event.preventDefault();
+    const tipo = String(cotizacionSeleccionada?.tipo_cotizacion || '').trim().toLowerCase();
+    if (!['offset', 'digital'].includes(tipo)) {
+      toast.error('No se pudo determinar si el pedido debe ser Offset o Digital.');
+      return;
+    }
+    if (!pedidoForm.fecha_ingreso_pedido || !pedidoForm.responsable?.trim() ||
+        !pedidoForm.cliente?.trim() || !pedidoForm.descripcion_producto?.trim()) {
+      toast.error('Completa los campos obligatorios: Fecha ingreso pedido, Responsable, Cliente y Descripción producto.');
+      return;
+    }
+    const cantidad = Number(pedidoForm.cantidad);
+    if (!Number.isFinite(cantidad) || cantidad < 0) {
+      toast.error('La cantidad debe ser un número mayor o igual a 0.');
+      return;
+    }
+
+    try {
+      setCreandoPedido(true);
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${apiUrl}/api/lista-pedidos`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          tipo,
+          fecha_ingreso_pedido: pedidoForm.fecha_ingreso_pedido,
+          fecha_aprobacion: pedidoForm.fecha_aprobacion || null,
+          fecha_entrega: pedidoForm.fecha_entrega || null,
+          responsable_nombre: pedidoForm.responsable.trim(),
+          cliente: pedidoForm.cliente.trim(),
+          cliente_id: pedidoForm.cliente_id,
+          orden_trabajo_id: null,
+          descripcion_producto: pedidoForm.descripcion_producto.trim(),
+          cantidad,
+          no_oc: pedidoForm.no_oc || null,
+          no_op: null,
+          estado: 'Sin empezar',
+          fase: null,
+          no_factura: pedidoForm.no_factura || null,
+          observaciones: pedidoForm.observaciones || null,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'No se pudo crear el pedido.');
+
+      toast.success(`Pedido ${tipo === 'offset' ? 'Offset' : 'Digital'} creado correctamente.`);
+      setShowPedidoModal(false);
+      setCotizacionSeleccionada(null);
+      setProductosCotizacion([]);
+      setSelectedProductos([]);
+    } catch (error) {
+      console.error('Error al crear el pedido desde la cotización:', error);
+      toast.error(error.message || 'Error al crear el pedido.');
+    } finally {
+      setCreandoPedido(false);
+    }
   };
 
   const verOrdenesRelacionadas = (cotizacionId) => {
@@ -1213,12 +1294,12 @@ function CotizacionesVer() {
                             className="p-2 text-pink-600 hover:bg-pink-100 rounded flex flex-col items-center"
                             onClick={(e) => {
                               e.stopPropagation();
-                              generarOrdenTrabajo(cotizacion.id);
+                              generarPedido(cotizacion);
                             }}
-                            title={Number(cotizacion.cantidad_ordenes_relacionadas || 0) > 0 ? 'Generar nueva orden para esta cotización' : 'Generar orden de trabajo'}
+                            title="Crear pedido a partir de la cotización"
                           >
-                            <FaTools />
-                            <span className="text-xs mt-1 text-gray-600">Nueva Orden</span>
+                          <FaPlus />
+                          <span className="text-xs mt-1 text-gray-600">Crear Pedido</span>
                           </button>
                         </>
                       )}
@@ -1755,87 +1836,202 @@ function CotizacionesVer() {
       {/* Modal de selección de producto */}
       {showProductoModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-              <div className="bg-white rounded-lg p-6 w-full max-w-lg">
-                <h2 className="text-xl font-bold mb-4">Selecciona el producto para la Orden de Trabajo</h2>
-                <ul className="divide-y divide-gray-200 max-h-80 overflow-y-auto">
-                  {productosCotizacion.map((producto, idx) => {
-                    // Mostrar solo la primera línea (sin etiquetas HTML)
-                    const primeraLinea = producto.detalle ? producto.detalle.split(/\r?\n|<br\s*\/?>(?!\S)/i)[0].replace(/<[^>]*>/g, '') : '';
-                    const estaSeleccionado = selectedProductos.find(p => p.id === producto.id);
-                    return (
-                      <li key={idx} className="py-3 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <input type="checkbox" checked={!!estaSeleccionado} onChange={() => toggleSeleccionProducto(producto)} />
-                          <div>
-                            <div className="font-semibold">{primeraLinea || producto.detalle}</div>
-                            <div className="text-sm text-gray-500">
-                              {producto.usa_escalas
-                                ? `Producto con ${Array.isArray(producto.escalas) ? producto.escalas.length : 0} escala(s)`
-                                : `Cantidad: ${producto.cantidad} | Valor unitario: $${parseFloat(producto.valor_unitario).toFixed(2)}`}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                            onClick={() => handleSeleccionarProducto(producto)}
-                          >
-                            Seleccionar
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <div className="flex justify-between mt-4">
-                  <div>
+          <div className="bg-white rounded-lg p-6 w-full max-w-lg">
+            <h2 className="text-xl font-bold mb-4">Selecciona los productos para el pedido</h2>
+            <ul className="divide-y divide-gray-200 max-h-80 overflow-y-auto">
+              {productosCotizacion.map((producto, idx) => {
+                const primeraLinea = producto.detalle ? producto.detalle.split(/\r?\n|<br\s*\/?>(?!\S)/i)[0].replace(/<[^>]*>/g, '') : '';
+                const estaSeleccionado = selectedProductos.find(p => p.id === producto.id);
+                return (
+                  <li key={producto.id || idx} className="py-3 flex items-center justify-between gap-3">
+                    <label className="flex items-center gap-3 cursor-pointer min-w-0">
+                      <input type="checkbox" checked={!!estaSeleccionado} onChange={() => toggleSeleccionProducto(producto)} />
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{primeraLinea || producto.detalle}</span>
+                        <span className="block text-sm text-gray-500">
+                          Cantidad: {producto.cantidad}
+                        </span>
+                      </span>
+                    </label>
                     <button
-                      className="px-4 py-2 text-gray-700 bg-gray-100 rounded hover:bg-gray-200 mr-2"
-                      onClick={() => setShowProductoModal(false)}
+                      type="button"
+                      className="shrink-0 px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                      onClick={() => handleSeleccionarProducto(producto)}
                     >
-                      Cancelar
+                      Solo este
                     </button>
-                    <button
-                      className={`px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 ${selectedProductos.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
-                      onClick={handleAgregarSeleccionados}
-                      disabled={selectedProductos.length === 0}
-                    >
-                      Agregar seleccionados ({selectedProductos.length})
-                    </button>
-                  </div>
-                </div>
-              </div>
-        </div>
-      )}
-
-      {/* Modal de selección de tipo de orden */}
-      {showTipoOrdenModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4">Selecciona el tipo de orden</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex justify-end gap-2 mt-4">
               <button
-                className="px-4 py-3 bg-blue-600 text-white rounded hover:bg-blue-700"
-                onClick={() => continuarGeneracionOrden('offset')}
-              >
-                Offset
-              </button>
-              <button
-                className="px-4 py-3 bg-indigo-600 text-white rounded hover:bg-indigo-700"
-                onClick={() => continuarGeneracionOrden('digital')}
-              >
-                Digital
-              </button>
-            </div>
-            <div className="flex justify-end mt-6">
-              <button
+                type="button"
                 className="px-4 py-2 text-gray-700 bg-gray-100 rounded hover:bg-gray-200"
-                onClick={() => { setShowTipoOrdenModal(false); setCotizacionSeleccionada(null); }}
+                onClick={() => {
+                  setShowProductoModal(false);
+                  setCotizacionSeleccionada(null);
+                }}
               >
                 Cancelar
               </button>
+              <button
+                type="button"
+                className={`px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 ${selectedProductos.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
+                onClick={handleAgregarSeleccionados}
+                disabled={selectedProductos.length === 0}
+              >
+                Continuar ({selectedProductos.length})
+              </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {showPedidoModal && cotizacionSeleccionada && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <form
+            onSubmit={guardarPedidoDesdeCotizacion}
+            className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto"
+          >
+            <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between z-10">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Crear pedido</h2>
+                <p className="text-sm text-gray-600">
+                  Pedido {String(cotizacionSeleccionada.tipo_cotizacion).toLowerCase() === 'offset' ? 'Offset' : 'Digital'} · {cotizacionSeleccionada.codigo_cotizacion}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPedidoModal(false)}
+                className="text-gray-500 hover:text-gray-700 text-2xl"
+                aria-label="Cerrar formulario"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label className="block text-sm font-medium text-gray-700">
+                Tipo de pedido
+                <input
+                  value={String(cotizacionSeleccionada.tipo_cotizacion).toLowerCase() === 'offset' ? 'Offset' : 'Digital'}
+                  readOnly
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Fecha ingreso pedido *
+                <input
+                  type="date"
+                  required
+                  value={pedidoForm.fecha_ingreso_pedido || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, fecha_ingreso_pedido: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Fecha aprobación
+                <input
+                  type="date"
+                  value={pedidoForm.fecha_aprobacion || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, fecha_aprobacion: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Fecha entrega
+                <input
+                  type="date"
+                  value={pedidoForm.fecha_entrega || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, fecha_entrega: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Responsable *
+                <input
+                  required
+                  value={pedidoForm.responsable || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, responsable: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Cliente *
+                <input
+                  required
+                  value={pedidoForm.cliente || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, cliente: e.target.value, cliente_id: null })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700 md:col-span-2">
+                Descripción producto *
+                <textarea
+                  required
+                  rows={3}
+                  value={pedidoForm.descripcion_producto || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, descripcion_producto: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Cantidad *
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  value={pedidoForm.cantidad ?? ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, cantidad: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                No. OC
+                <input
+                  value={pedidoForm.no_oc || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, no_oc: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                No. Factura
+                <input
+                  value={pedidoForm.no_factura || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, no_factura: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700 md:col-span-2">
+                Observaciones
+                <textarea
+                  rows={2}
+                  value={pedidoForm.observaciones || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, observaciones: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+            </div>
+            <div className="sticky bottom-0 bg-white border-t px-6 py-4 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowPedidoModal(false)}
+                className="px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+                disabled={creandoPedido}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50"
+                disabled={creandoPedido}
+              >
+                {creandoPedido ? 'Creando...' : 'Crear pedido'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -2342,7 +2538,7 @@ function CotizacionesVer() {
               {accionEstadoCotizacion === 'aprobar' ? (
                 <div className="mb-6">
                   <p className="text-sm text-gray-500 text-center mb-3">
-                    Si apruebas, se habilitará la opción de generar la orden de trabajo.
+                    Si apruebas, se habilitará la opción de crear un pedido.
                   </p>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Observaciones de aprobación (opcional)

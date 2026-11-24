@@ -13,12 +13,14 @@ export class PgCotizacionQueryRepository implements CotizacionQueryRepository {
     let query = `
       SELECT
         c.id,
+        c.cliente_id,
         c.codigo_cotizacion,
         cl.nombre_cliente,
         cl.empresa_cliente,
         cl.email_cliente,
         c.fecha,
         c.estado,
+        c.observaciones,
         c.motivo_rechazo,
         c.observacion_aprobacion,
         c.total,
