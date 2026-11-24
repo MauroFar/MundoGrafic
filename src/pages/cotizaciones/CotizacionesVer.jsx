@@ -95,6 +95,10 @@ function CotizacionesVer() {
   const [productosCotizacion, setProductosCotizacion] = useState([]);
   const [selectedProductos, setSelectedProductos] = useState([]);
   const [cotizacionSeleccionada, setCotizacionSeleccionada] = useState(null);
+  const [showOpcionesPedidosModal, setShowOpcionesPedidosModal] = useState(false);
+  const [showPedidosRelacionadosModal, setShowPedidosRelacionadosModal] = useState(false);
+  const [pedidosRelacionados, setPedidosRelacionados] = useState([]);
+  const [cargandoPedidosRelacionados, setCargandoPedidosRelacionados] = useState(false);
   const [showPedidoModal, setShowPedidoModal] = useState(false);
   const [creandoPedido, setCreandoPedido] = useState(false);
   const [pedidoForm, setPedidoForm] = useState({});
@@ -968,6 +972,46 @@ function CotizacionesVer() {
     }
   };
 
+  const abrirOpcionesPedidos = (cotizacion) => {
+    setCotizacionSeleccionada(cotizacion);
+    setShowOpcionesPedidosModal(true);
+  };
+
+  const verPedidosRelacionadosCotizacion = async () => {
+    if (!cotizacionSeleccionada) return;
+
+    try {
+      setCargandoPedidosRelacionados(true);
+      const token = localStorage.getItem('token');
+      const params = new URLSearchParams({
+        tipo: String(cotizacionSeleccionada.tipo_cotizacion || '').toLowerCase(),
+        cotizacion_id: String(cotizacionSeleccionada.id),
+      });
+      const response = await fetch(`${apiUrl}/api/lista-pedidos?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'No se pudieron cargar los pedidos de la cotización.');
+      if (!Array.isArray(data.pedidos)) throw new Error('La respuesta de pedidos no tiene un formato válido.');
+
+      setPedidosRelacionados(data.pedidos);
+      setShowOpcionesPedidosModal(false);
+      setShowPedidosRelacionadosModal(true);
+    } catch (error) {
+      console.error('Error al consultar pedidos de la cotización:', error);
+      toast.error(error.message || 'No se pudieron cargar los pedidos de la cotización.');
+    } finally {
+      setCargandoPedidosRelacionados(false);
+    }
+  };
+
+  const crearNuevoPedidoDesdeOpciones = () => {
+    if (!cotizacionSeleccionada) return;
+    setShowOpcionesPedidosModal(false);
+    setShowPedidosRelacionadosModal(false);
+    generarPedido(cotizacionSeleccionada);
+  };
+
   const handleSeleccionarProducto = (producto) => {
     if (cotizacionSeleccionada && producto) abrirFormularioPedido(cotizacionSeleccionada, [producto]);
   };
@@ -1029,11 +1073,21 @@ function CotizacionesVer() {
           fase: null,
           no_factura: pedidoForm.no_factura || null,
           observaciones: pedidoForm.observaciones || null,
+          cotizacion_id: cotizacionSeleccionada.id,
         }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'No se pudo crear el pedido.');
 
+      const cotizacionId = cotizacionSeleccionada.id;
+      setCotizaciones((actuales) => actuales.map((cotizacion) => (
+        cotizacion.id === cotizacionId
+          ? {
+              ...cotizacion,
+              cantidad_pedidos_relacionados: Number(cotizacion.cantidad_pedidos_relacionados || 0) + 1,
+            }
+          : cotizacion
+      )));
       toast.success(`Pedido ${tipo === 'offset' ? 'Offset' : 'Digital'} creado correctamente.`);
       setShowPedidoModal(false);
       setCotizacionSeleccionada(null);
@@ -1294,12 +1348,18 @@ function CotizacionesVer() {
                             className="p-2 text-pink-600 hover:bg-pink-100 rounded flex flex-col items-center"
                             onClick={(e) => {
                               e.stopPropagation();
-                              generarPedido(cotizacion);
+                              if (Number(cotizacion.cantidad_pedidos_relacionados || 0) > 0) {
+                                abrirOpcionesPedidos(cotizacion);
+                              } else {
+                                generarPedido(cotizacion);
+                              }
                             }}
-                            title="Crear pedido a partir de la cotización"
+                            title={Number(cotizacion.cantidad_pedidos_relacionados || 0) > 0 ? 'Ver opciones de pedidos' : 'Crear pedido a partir de la cotización'}
                           >
-                          <FaPlus />
-                          <span className="text-xs mt-1 text-gray-600">Crear Pedido</span>
+                          {Number(cotizacion.cantidad_pedidos_relacionados || 0) > 0 ? <FaFileAlt /> : <FaPlus />}
+                          <span className="text-xs mt-1 text-gray-600">
+                            {Number(cotizacion.cantidad_pedidos_relacionados || 0) > 0 ? 'Pedidos' : 'Crear Pedido'}
+                          </span>
                           </button>
                         </>
                       )}
@@ -1882,6 +1942,108 @@ function CotizacionesVer() {
                 disabled={selectedProductos.length === 0}
               >
                 Continuar ({selectedProductos.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showOpcionesPedidosModal && cotizacionSeleccionada && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold text-gray-900">Pedidos de la cotización</h2>
+            <p className="text-sm text-gray-600 mt-1 mb-5">
+              {cotizacionSeleccionada.codigo_cotizacion} · {cotizacionSeleccionada.cantidad_pedidos_relacionados} pedido(s) creado(s)
+            </p>
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={verPedidosRelacionadosCotizacion}
+                disabled={cargandoPedidosRelacionados}
+                className="w-full px-4 py-3 rounded-md border border-blue-600 text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              >
+                {cargandoPedidosRelacionados ? 'Cargando pedidos...' : 'Ver pedidos creados'}
+              </button>
+              <button
+                type="button"
+                onClick={crearNuevoPedidoDesdeOpciones}
+                className="w-full px-4 py-3 rounded-md bg-green-600 text-white hover:bg-green-700"
+              >
+                Crear nuevo pedido
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOpcionesPedidosModal(false);
+                  setCotizacionSeleccionada(null);
+                }}
+                className="w-full px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPedidosRelacionadosModal && cotizacionSeleccionada && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col">
+            <div className="px-6 py-4 border-b flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Pedidos creados</h2>
+                <p className="text-sm text-gray-600">{cotizacionSeleccionada.codigo_cotizacion}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPedidosRelacionadosModal(false)}
+                className="text-gray-500 hover:text-gray-700 text-2xl"
+                aria-label="Cerrar pedidos creados"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
+              {pedidosRelacionados.length === 0 ? (
+                <p className="text-center text-gray-500 py-8">No hay pedidos vinculados a esta cotización.</p>
+              ) : (
+                <ul className="divide-y divide-gray-200">
+                  {pedidosRelacionados.map((pedido) => (
+                    <li key={pedido.id} className="py-4">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span className="font-semibold text-gray-900">Pedido #{pedido.id}</span>
+                        <span className="text-sm text-gray-600">
+                          {pedido.fecha_ingreso_pedido
+                            ? new Date(`${String(pedido.fecha_ingreso_pedido).slice(0, 10)}T00:00:00`).toLocaleDateString('es-EC')
+                            : 'Sin fecha'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-gray-800 whitespace-pre-wrap">{pedido.descripcion_producto}</p>
+                      <p className="mt-1 text-sm text-gray-600">
+                        {pedido.cliente} · Cantidad: {pedido.cantidad} · Estado: {pedido.estado}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="px-6 py-4 border-t flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPedidosRelacionadosModal(false);
+                  setShowOpcionesPedidosModal(true);
+                }}
+                className="px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                onClick={crearNuevoPedidoDesdeOpciones}
+                className="px-4 py-2 text-white bg-green-600 rounded-md hover:bg-green-700"
+              >
+                Crear nuevo pedido
               </button>
             </div>
           </div>

@@ -5,7 +5,17 @@ import { ListaPedido, ListaPedidoCreateInput, ListaPedidoUpdateInput, TipoPedido
 export class PgListaPedidoRepository implements ListaPedidoRepository {
   constructor(private readonly client: Client) {}
 
-  async findAll(tipo?: TipoPedido): Promise<ListaPedido[]> {
+  async findAll(tipo?: TipoPedido, cotizacionId?: number): Promise<ListaPedido[]> {
+    const conditions: string[] = [];
+    const params: Array<TipoPedido | number> = [];
+    if (tipo) {
+      params.push(tipo);
+      conditions.push(`lp.tipo = $${params.length}`);
+    }
+    if (cotizacionId !== undefined) {
+      params.push(cotizacionId);
+      conditions.push(`lp.cotizacion_id = $${params.length}`);
+    }
     const query = `
       SELECT lp.*,
              COALESCE(eoo.titulo, eod.titulo, lp.fase, '') AS fase,
@@ -24,10 +34,9 @@ export class PgListaPedidoRepository implements ListaPedidoRepository {
       LEFT JOIN orden_trabajo ot ON ot.id = lp.orden_trabajo_id
       LEFT JOIN estado_orden_offset eoo ON eoo.id = ot.estado_orden_offset_id
       LEFT JOIN estado_orden_digital eod ON eod.id = ot.estado_orden_digital_id
-      ${tipo ? 'WHERE lp.tipo = $1' : ''}
+      ${conditions.length ? `WHERE ${conditions.join(" AND ")}` : ''}
       ORDER BY lp.created_at DESC, lp.id DESC
     `;
-    const params = tipo ? [tipo] : [];
     const r = await this.client.query(query, params);
     return r.rows;
   }
@@ -65,9 +74,9 @@ export class PgListaPedidoRepository implements ListaPedidoRepository {
     const r = await this.client.query(
       `INSERT INTO lista_pedidos (
          tipo, fecha_ingreso_pedido, fecha_aprobacion, fecha_entrega, responsable_nombre, cliente, cliente_id, orden_trabajo_id,
-         descripcion_producto, cantidad, no_oc, no_op, estado, fase,
+         cotizacion_id, descripcion_producto, cantidad, no_oc, no_op, estado, fase,
          no_factura, observaciones, created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        RETURNING *`,
       [
         input.tipo,
@@ -76,6 +85,7 @@ export class PgListaPedidoRepository implements ListaPedidoRepository {
         input.cliente,
         input.cliente_id ?? null,
         input.orden_trabajo_id ?? null,
+        input.cotizacion_id ?? null,
         input.descripcion_producto, input.cantidad,
         input.no_oc, input.no_op, input.estado, input.fase,
         input.no_factura, input.observaciones,
@@ -114,10 +124,10 @@ export class PgListaPedidoRepository implements ListaPedidoRepository {
       `UPDATE lista_pedidos
        SET tipo=$1, fecha_ingreso_pedido=$2, fecha_aprobacion=$3, fecha_entrega=$4,
            responsable_nombre=$5, cliente=$6, cliente_id=$7, orden_trabajo_id=$8,
-           descripcion_producto=$9, cantidad=$10,
-           no_oc=$11, no_op=$12, estado=$13, fase=$14, no_factura=$15,
-           observaciones=$16, updated_by=$17
-       WHERE id=$18
+           cotizacion_id=$9, descripcion_producto=$10, cantidad=$11,
+           no_oc=$12, no_op=$13, estado=$14, fase=$15, no_factura=$16,
+           observaciones=$17, updated_by=$18
+       WHERE id=$19
        RETURNING *`,
       [
         input.tipo,
@@ -126,6 +136,7 @@ export class PgListaPedidoRepository implements ListaPedidoRepository {
         input.cliente,
         input.cliente_id ?? null,
         input.orden_trabajo_id ?? null,
+        input.cotizacion_id ?? null,
         input.descripcion_producto, input.cantidad,
         input.no_oc, input.no_op, input.estado, input.fase,
         input.no_factura, input.observaciones,

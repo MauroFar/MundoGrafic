@@ -19,7 +19,11 @@ export class ListaPedidoController {
     try {
       const tipo = req.query.tipo as string | undefined;
       const tipoValidado = tipo === "offset" || tipo === "digital" ? tipo : undefined;
-      const pedidos = await this.listUseCase.execute(tipoValidado);
+      const cotizacionIdRaw = req.query.cotizacion_id;
+      const cotizacionId = cotizacionIdRaw === undefined ? undefined : Number(cotizacionIdRaw);
+      if (cotizacionId !== undefined && (!Number.isInteger(cotizacionId) || cotizacionId <= 0))
+        return res.status(400).json({ error: "cotizacion_id inválido." });
+      const pedidos = await this.listUseCase.execute(tipoValidado, cotizacionId);
       res.json({ success: true, pedidos });
     } catch (e) { this._handle(res, e); }
   };

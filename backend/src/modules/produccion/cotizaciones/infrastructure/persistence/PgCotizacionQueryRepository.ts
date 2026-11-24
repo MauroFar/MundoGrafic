@@ -39,7 +39,12 @@ export class PgCotizacionQueryRepository implements CotizacionQueryRepository {
           SELECT COUNT(*)::int
           FROM orden_trabajo ot
           WHERE ot.id_cotizacion = c.id
-        ) AS cantidad_ordenes_relacionadas
+        ) AS cantidad_ordenes_relacionadas,
+        (
+          SELECT COUNT(*)::int
+          FROM lista_pedidos lp
+          WHERE lp.cotizacion_id = c.id
+        ) AS cantidad_pedidos_relacionados
       FROM cotizaciones c
       JOIN clientes cl ON c.cliente_id = cl.id
       JOIN rucs r ON c.ruc_id = r.id
