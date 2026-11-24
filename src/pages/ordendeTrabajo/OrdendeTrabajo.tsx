@@ -263,13 +263,20 @@ const normalizarProcesosOffsetSeleccionados = (valor: any): OffsetProcessKey[] =
 const normalizarResponsablesOffsetPersonalizados = (valor: any) => {
   if (!valor) {
     return {
+      preprensa: '',
       guillotinado: '',
+      impresion: '',
+      barnizado: '',
+      plastificado: '',
+      troquelado: '',
       pegado: '',
       encolado: '',
       grapado: '',
       anillado: '',
       estampado: '',
+      terminado: '',
       terminados_externos: '',
+      liberacion_producto: '',
     };
   }
 
@@ -283,13 +290,20 @@ const normalizarResponsablesOffsetPersonalizados = (valor: any) => {
 
   const personalizados = parsed?.responsables_offset_personalizados || {};
   return {
+    preprensa: String(personalizados.preprensa || ''),
     guillotinado: String(personalizados.guillotinado || ''),
+    impresion: String(personalizados.impresion || ''),
+    barnizado: String(personalizados.barnizado || ''),
+    plastificado: String(personalizados.plastificado || ''),
+    troquelado: String(personalizados.troquelado || ''),
     pegado: String(personalizados.pegado || ''),
     encolado: String(personalizados.encolado || ''),
     grapado: String(personalizados.grapado || ''),
     anillado: String(personalizados.anillado || ''),
     estampado: String(personalizados.estampado || ''),
+    terminado: String(personalizados.terminado || ''),
     terminados_externos: String(personalizados.terminados_externos || ''),
+    liberacion_producto: String(personalizados.liberacion_producto || ''),
   };
 };
 
@@ -386,6 +400,90 @@ declare global {
   }
 }
 
+// ─── EditableCombo ────────────────────────────────────────────────────────────
+// Definido fuera del componente padre para que React no lo destruya en cada
+// render (lo que causaba pérdida de foco al escribir).
+const EditableCombo: React.FC<{
+  value: string;
+  onChange: (v: string) => void;
+  options: string[];
+  placeholder?: string;
+}> = ({ value, onChange, options, placeholder }) => {
+  const [open, setOpen] = useState(false);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (!containerRef.current) return;
+      if (!containerRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  const handleOpen = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      setDropdownStyle({
+        position: 'fixed',
+        top: rect.bottom + 2,
+        left: rect.left,
+        width: rect.width,
+        zIndex: 9999,
+      });
+    }
+    setOpen(s => !s);
+    inputRef.current?.focus();
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <div className="flex items-center gap-1">
+        <input
+          ref={inputRef}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-full px-2 py-1 border border-gray-300 rounded focus:outline-none text-center"
+        />
+        <button
+          type="button"
+          onMouseDown={handleOpen}
+          className="px-2 py-1 border border-gray-300 rounded bg-gray-50"
+        >
+          ▾
+        </button>
+      </div>
+      {open && ReactDOM.createPortal(
+        <div
+          style={dropdownStyle}
+          className="bg-white border border-gray-200 rounded shadow-lg max-h-40 overflow-auto"
+        >
+          {options.map(opt => (
+            <div
+              key={opt}
+              onMouseDown={(e) => { e.preventDefault(); onChange(opt); setOpen(false); }}
+              className="px-2 py-1 hover:bg-blue-50 hover:text-blue-700 cursor-pointer text-sm text-center"
+            >
+              {opt}
+            </div>
+          ))}
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+};
+
 const OrdendeTrabajoEditar: React.FC = () => {
   const { verificarYMostrarError } = usePermisos();
   
@@ -423,6 +521,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
   const [tipoPapelExceso, setTipoPapelExceso] = useState<string>('');
   const [guillotinaPliegosCortar, setGuillotinaPliegosCortar] = useState<string>('');
   const [guillotinaTamanoCorte, setGuillotinaTamanoCorte] = useState<string>('');
+  const [tamanoPliego, setTamanoPliego] = useState<string>('');
   const [guillotinaCabidaCorte, setGuillotinaCabidaCorte] = useState<string>('');
   const [prensasPliegosImprimir, setPrensasPliegosImprimir] = useState<string>('');
   const [prensasCabidaImpresion, setPrensasCabidaImpresion] = useState<string>('');
@@ -436,6 +535,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
   const [vendedor, setVendedor] = useState<string>('');
   const [preprensaResponsable, setPreprensaResponsable] = useState<string>('');
   const [impresionResponsable, setImpresionResponsable] = useState<string>('');
+  const [prensaOffsetResponsable, setPrensaOffsetResponsable] = useState<string>('');
   const [laminadoResponsable, setLaminadoResponsable] = useState<string>('');
   const [barnizadoResponsable, setBarnizadoResponsable] = useState<string>('');
   const [troqueladoFlexibleResponsable, setTroqueladoFlexibleResponsable] = useState<string>('');
@@ -453,6 +553,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
   const [anilladoResponsable, setAnilladoResponsable] = useState<string>('');
   const [estampadoResponsable, setEstampadoResponsable] = useState<string>('');
   const [terminadosExternosResponsable, setTerminadosExternosResponsable] = useState<string>('');
+  const [facturadoResponsable, setFacturadoResponsable] = useState<string>('');
   const [procesosDigitalSeleccionados, setProcesosDigitalSeleccionados] = useState<DigitalProcessKey[]>([]);
   const [showProcesosDropdown, setShowProcesosDropdown] = useState<boolean>(false);
   const procesosDropdownRef = useRef<HTMLDivElement>(null);
@@ -476,9 +577,14 @@ const OrdendeTrabajoEditar: React.FC = () => {
    const [material, setMaterial] = useState<string>('');
   const [materialEspesor, setMaterialEspesor] = useState<string>('');
    const [corteMaterial, setCorteMaterial] = useState<string>('');
+   const [cabidaProducto, setCabidaProducto] = useState<string>('');
    const [cantidadPliegosCompra, setCantidadPliegosCompra] = useState<string>('');
    const [exceso, setExceso] = useState<string>('');
    const [totalPliegos, setTotalPliegos] = useState<string>('');
+   const [cabidaCorte, setCabidaCorte] = useState<string>('');
+   const [formatosAImprimir, setFormatosAImprimir] = useState<string>('');
+   const [cabidaImpFormato, setCabidaImpFormato] = useState<string>('');
+   const [totalImpresion, setTotalImpresion] = useState<string>('');
    const [tamano, setTamano] = useState<string>('');
        const [tamanoAbierto1, setTamanoAbierto1] = useState<string>('');
     const [tamanoCerrado1, setTamanoCerrado1] = useState<string>('');
@@ -511,6 +617,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
 
   const { cotizacionId: cotizacionIdParam, ordenId } = useParams();
   const [searchParams] = useSearchParams();
+  const modoSoloLectura = searchParams.get('modo') === 'lectura';
   const cotizacionId = cotizacionIdParam || searchParams.get('cotizacionId') || undefined;
   const navigate = useNavigate();
   const location = useLocation();
@@ -587,13 +694,20 @@ const OrdendeTrabajoEditar: React.FC = () => {
     ...trazabilidadProceso,
     procesos_offset_seleccionados: procesosOffsetSeleccionados,
     responsables_offset_personalizados: {
+      preprensa: preprensaResponsable,
       guillotinado: guillotinadoResponsable,
+      impresion: prensaOffsetResponsable,
+      barnizado: barnizadoResponsable,
+      plastificado: laminadoResponsable,
+      troquelado: troqueladoFlexibleResponsable,
       pegado: pegadoResponsable,
       encolado: encoladoResponsable,
       grapado: grapadoResponsable,
       anillado: anilladoResponsable,
       estampado: estampadoResponsable,
+      terminado: terminadoResponsable,
       terminados_externos: terminadosExternosResponsable,
+      liberacion_producto: liberacionProductoResponsable,
     },
   });
 
@@ -612,17 +726,49 @@ const OrdendeTrabajoEditar: React.FC = () => {
   };
 
   // Función para calcular el total de pliegos
-  const calcularTotalPliegos = () => {
+  // Calcula cantidad de pliegos = ceil(cantidad / cabidaProducto)
+  useEffect(() => {
+    const cant = parseFloat(String(cantidad).replace(/[^0-9.,]/g, '').replace(',', '.')) || 0;
+    const cabida = parseFloat(cabidaProducto.replace(',', '.')) || 0;
+    if (cant > 0 && cabida > 0) {
+      setCantidadPliegosCompra(Math.ceil(cant / cabida).toString());
+    } else {
+      setCantidadPliegosCompra('');
+    }
+  }, [cantidad, cabidaProducto]);
+
+  // Calcula pliegos a cortar = cantidad de pliegos + exceso
+  useEffect(() => {
     const pliegos = parseInt(cantidadPliegosCompra) || 0;
     const excesoNum = parseInt(exceso) || 0;
-    const total = pliegos + excesoNum;
-    setTotalPliegos(total.toString());
-  };
-
-  // Efecto para recalcular el total cuando cambien los valores
-  useEffect(() => {
-    calcularTotalPliegos();
+    if (pliegos > 0 || excesoNum > 0) {
+      setTotalPliegos((pliegos + excesoNum).toString());
+    } else {
+      setTotalPliegos('');
+    }
   }, [cantidadPliegosCompra, exceso]);
+
+  // Calcula formatos a imprimir = pliegos a cortar × cabida corte
+  useEffect(() => {
+    const pliegos = parseInt(totalPliegos) || 0;
+    const cabida = parseInt(cabidaCorte) || 0;
+    if (pliegos > 0 && cabida > 0) {
+      setFormatosAImprimir((pliegos * cabida).toString());
+    } else {
+      setFormatosAImprimir('');
+    }
+  }, [totalPliegos, cabidaCorte]);
+
+  // Calcula total de impresión = formatos a imprimir × cabida imp. en formato
+  useEffect(() => {
+    const formatos = parseInt(formatosAImprimir) || 0;
+    const cabida = parseInt(cabidaImpFormato) || 0;
+    if (formatos > 0 && cabida > 0) {
+      setTotalImpresion((formatos * cabida).toString());
+    } else {
+      setTotalImpresion('');
+    }
+  }, [formatosAImprimir, cabidaImpFormato]);
 
   // Generar lote de producción automáticamente a partir de la fecha de entrega (MGANOMESDIA)
   useEffect(() => {
@@ -671,6 +817,114 @@ const OrdendeTrabajoEditar: React.FC = () => {
     setPreviewUrl(null);
   };
 
+  // Genera preview del PDF offset con los datos actuales del formulario, sin guardar en BD
+  const guardarYVerPDF = async () => {
+    try {
+      setPreviewUrl(null);
+      setShowPreview(true);
+      setPreviewLoading(true);
+
+      const token = localStorage.getItem('token');
+      const cantidadParaBackend = tipoOrdenSeleccionado === 'digital'
+        ? calcularTotalCantidadDigital(productosDigital)
+        : cantidad;
+
+      const esDigital = tipoOrdenSeleccionado === 'digital';
+      const detallePreview = esDigital ? {
+        productos_digital: productosDigital.map((producto, index) => ({
+          ...producto,
+          info_tecnica: infoTecnicaProductosDigital.find((item) => item.productoIndex === index) ?? null,
+        })),
+        adherencia,
+        material: materialDigital,
+        proveedor_material: proveedorMaterial,
+        impresion: impresionDigital,
+        tipo_impresion: tipoImpresion,
+        troquel,
+        codigo_troquel: codigoTroquel,
+        lote_material: loteMaterial,
+        lote_produccion: loteProduccion,
+        terminado_etiqueta: terminadoEtiqueta,
+        terminados_especiales: terminadosEspeciales,
+        cantidad_por_rollo: cantidadPorRollo,
+        observaciones: observacionesDigital,
+        espesor: espesorDigital,
+        vendedor,
+        preprensa_responsable: preprensaResponsable,
+        impresion_responsable: impresionResponsable,
+        laminado_responsable: laminadoResponsable,
+        barnizado_responsable: barnizadoResponsable,
+        troquelado_flexible_responsable: troqueladoFlexibleResponsable,
+        troquelado_plano_responsable: troqueladoPlanoResponsable,
+        rebobinado_responsable: rebobinadoResponsable,
+        refilado_termoencogible_responsable: refiladoTermoencogibleResponsable,
+        sellado_termoencogible_responsable: selladoTermoencogibleResponsable,
+        corte_termoencogible_responsable: corteTermoencogibleResponsable,
+        terminado_responsable: terminadoResponsable,
+        liberacion_producto: liberacionProductoResponsable,
+        facturado: facturadoResponsable || null,
+        trazabilidad_proceso: construirTrazabilidadParaPayload(),
+      } : {
+        material, codigo_producto, espesor_material: materialEspesor,
+        corte_material: corteMaterial,
+        tamano_pliego: tamanoPliego,
+        cabida_producto: cabidaProducto,
+        cantidad_pliegos_compra: cantidadPliegosCompra,
+        exceso, total_pliegos: totalPliegos,
+        guillotina_tamano_corte: guillotinaTamanoCorte,
+        cabida_corte: cabidaCorte,
+        formatos_a_imprimir: formatosAImprimir,
+        cabida_imp_formato: cabidaImpFormato,
+        total_impresion: totalImpresion,
+        tamano, tamano_abierto_1: tamanoAbierto1, tamano_cerrado_1: tamanoCerrado1,
+        concepto, cantidad: cantidadParaBackend,
+        impresion, instrucciones_impresion: instruccionesImpresion,
+        instrucciones_acabados: instruccionesAcabados,
+        instrucciones_empacado: instruccionesEmpacado,
+        observaciones, prensa_seleccionada: prensaSeleccionada,
+        vendedor,
+        preprensa_responsable: preprensaResponsable,
+        prensa: prensaOffsetResponsable,
+        terminados: terminadoResponsable,
+        facturado: facturadoResponsable || null,
+        liberacion_producto: liberacionProductoResponsable,
+        estilo_secciones_offset: estilosOffset,
+        trazabilidad_proceso: construirTrazabilidadOffsetParaPayload(),
+      };
+
+      const res = await fetch(`${apiUrl}/api/ordenTrabajo/${esDigital ? 'digital' : 'offset'}/preview-data`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          orden: {
+            numero_orden,
+            numero_cotizacion,
+            orden_compra,
+            nombre_cliente,
+            contacto,
+            telefono: telefono_cliente,
+            email: email_cliente,
+            fecha_creacion: fechaCreacion || null,
+            fecha_entrega: fechaEntrega || null,
+            notas_observaciones: notasObservaciones,
+            cantidad: cantidadParaBackend,
+          },
+          detalle: detallePreview,
+        }),
+      });
+
+      if (!res.ok) throw new Error('Error al generar el PDF');
+      const data = await res.json();
+      if (!data.success || !data.pdf) throw new Error('Respuesta inválida al generar vista previa');
+      setPreviewUrl(data.pdf);
+    } catch (error: any) {
+      toast.error('Error al cargar el PDF: ' + (error.message || 'Error desconocido'));
+      setShowPreview(false);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
   const verPDF = async (id: number) => {
     try {
       setPreviewUrl(null);
@@ -702,90 +956,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
     }
   };
 
-  // Componente interno: desplegable editable (input + lista de opciones)
-  const EditableCombo: React.FC<{
-    value: string;
-    onChange: (v: string) => void;
-    options: string[];
-    placeholder?: string;
-  }> = ({ value, onChange, options, placeholder }) => {
-    const [open, setOpen] = useState(false);
-    const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
-    const containerRef = useRef<HTMLDivElement | null>(null);
-    const inputRef = useRef<HTMLInputElement | null>(null);
-
-    useEffect(() => {
-      const onDoc = (e: MouseEvent) => {
-        if (!containerRef.current) return;
-        if (!containerRef.current.contains(e.target as Node)) setOpen(false);
-      };
-      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-      document.addEventListener('mousedown', onDoc);
-      document.addEventListener('keydown', onKey);
-      return () => {
-        document.removeEventListener('mousedown', onDoc);
-        document.removeEventListener('keydown', onKey);
-      };
-    }, []);
-
-    const handleOpen = (e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        setDropdownStyle({
-          position: 'fixed',
-          top: rect.bottom + 2,
-          left: rect.left,
-          width: rect.width,
-          zIndex: 9999,
-        });
-      }
-      setOpen(s => !s);
-      inputRef.current?.focus();
-    };
-
-    return (
-      <div ref={containerRef} className="relative">
-        <div className="flex items-center gap-1">
-          <input
-            ref={inputRef}
-            value={value}
-            onChange={e => onChange(e.target.value)}
-            placeholder={placeholder}
-            className="w-full px-2 py-1 border border-gray-300 rounded focus:outline-none text-center"
-          />
-          <button
-            type="button"
-            onMouseDown={handleOpen}
-            className="px-2 py-1 border border-gray-300 rounded bg-gray-50"
-          >
-            ▾
-          </button>
-        </div>
-        {open && ReactDOM.createPortal(
-          <div
-            style={dropdownStyle}
-            className="bg-white border border-gray-200 rounded shadow-lg max-h-40 overflow-auto"
-          >
-            {options.map(opt => (
-              <div
-                key={opt}
-                onMouseDown={(e) => { e.preventDefault(); onChange(opt); setOpen(false); }}
-                className="px-2 py-1 hover:bg-blue-50 hover:text-blue-700 cursor-pointer text-sm text-center"
-              >
-                {opt}
-              </div>
-            ))}
-          </div>,
-          document.body
-        )}
-      </div>
-    );
-  };
-
   // Listas fijas solicitadas por el usuario
-  const VENDEDORES_FIJOS = ['HENRY','GUSTAVO','JUAN CARLOS','OSCAR','XAVIER','GEOVANNY','MARCO','ANDRES'];
   const PREPRENSA_OPTIONS = ['ROBINSON','GEOVANNY','ANDRES'];
   const OPERACIONES_OPTIONS = ['FERNANDO','ROBINSON','GEOVANNY','CRISTIAN','WILLIAM','JUAN DAVID','DEYVI TORRES'];
   const ESTADOS_ETAPA_OPTIONS = ['pendiente', 'en_proceso', 'finalizado', 'rechazado'];
@@ -795,8 +966,32 @@ const OrdendeTrabajoEditar: React.FC = () => {
   const RESPONSABLES_FIJOS = [...new Set([...PREPRENSA_OPTIONS, ...OPERACIONES_OPTIONS, 'DAVID'])];
 
   useEffect(() => {
-    // Usar lista fija de vendedores según solicitaste
-    setVendedoresList(VENDEDORES_FIJOS.map(name => ({ id: name, nombre: name })));
+    // Detectar rol del usuario logueado
+    const rolUsuario = localStorage.getItem('rol') ?? '';
+    const nombreCompleto = localStorage.getItem('nombre_completo') ||
+      [localStorage.getItem('nombre'), localStorage.getItem('apellido')].filter(Boolean).join(' ').trim();
+    const esVendedorActual = rolUsuario.toLowerCase() === 'vendedor';
+
+    // Si es vendedor y es una OT nueva, pre-llenar su nombre
+    if (esVendedorActual && nombreCompleto && !ordenId) {
+      setVendedor(nombreCompleto);
+    }
+
+    // Cargar vendedores desde la BD
+    const token = localStorage.getItem('token');
+    fetch(`${apiUrl}/api/usuarios/vendedores`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(res => res.json())
+      .then((data: any[]) => {
+        if (Array.isArray(data)) {
+          setVendedoresList(data);
+        }
+      })
+      .catch(() => {
+        // Si falla, quedarse con lista vacía (no romper el formulario)
+        setVendedoresList([]);
+      });
   }, []);
 
   // Helper: extrae la primera línea de un texto y elimina etiquetas HTML
@@ -859,6 +1054,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       setTipoPapelExceso('');
       setGuillotinaPliegosCortar('');
       setGuillotinaTamanoCorte('');
+      setTamanoPliego('');
       setGuillotinaCabidaCorte('');
       setPrensasPliegosImprimir('');
       setPrensasCabidaImpresion('');
@@ -868,9 +1064,14 @@ const OrdendeTrabajoEditar: React.FC = () => {
       setArtesAprobados(false);
       setEstado('');
       setNotasObservaciones('');
-      setVendedor('');
+      // Si el usuario logueado es vendedor, pre-llenar su nombre en lugar de limpiar
+      const _rolUsuario = localStorage.getItem('rol') ?? '';
+      const _nombreCompleto = localStorage.getItem('nombre_completo') ||
+        [localStorage.getItem('nombre'), localStorage.getItem('apellido')].filter(Boolean).join(' ').trim();
+      setVendedor(_rolUsuario.toLowerCase() === 'vendedor' && _nombreCompleto ? _nombreCompleto : '');
       setPreprensaResponsable('');
       setImpresionResponsable('');
+      setPrensaOffsetResponsable('');
       setLaminadoResponsable('');
       setBarnizadoResponsable('');
       setTroqueladoFlexibleResponsable('');
@@ -898,9 +1099,14 @@ const OrdendeTrabajoEditar: React.FC = () => {
       setTrazabilidadProceso(crearTrazabilidadProcesoVacia());
       setMaterial('');
       setCorteMaterial('');
+      setCabidaProducto('');
       setCantidadPliegosCompra('');
       setExceso('');
       setTotalPliegos('');
+      setCabidaCorte('');
+      setFormatosAImprimir('');
+      setCabidaImpFormato('');
+      setTotalImpresion('');
       setTamano('');
       setTamanoAbierto1('');
       setTamanoCerrado1('');
@@ -966,6 +1172,8 @@ const OrdendeTrabajoEditar: React.FC = () => {
       const pedidoIdState = (location.state as any)?.pedidoId ?? null;
       const pedidoFechaAprobacion = (location.state as any)?.pedidoFechaAprobacion ?? null;
       const pedidoFechaEntrega = (location.state as any)?.pedidoFechaEntrega ?? null;
+      const pedidoNoOc = (location.state as any)?.pedidoNoOc ?? null;
+      const pedidoObservaciones = (location.state as any)?.pedidoObservaciones ?? null;
 
       if (clienteIdState) {
         void cargarClientePorId(clienteIdState);
@@ -1016,6 +1224,9 @@ const OrdendeTrabajoEditar: React.FC = () => {
         artes_aprobados: Boolean(pedidoFechaAprobacion || pedidoFechaEntrega),
         fecha_entrega: pedidoFechaEntrega ? String(pedidoFechaEntrega).slice(0, 10) : '',
         fecha_aprobacion_artes: pedidoFechaAprobacion ? String(pedidoFechaAprobacion).slice(0, 10) : '',
+        orden_compra: pedidoNoOc ? String(pedidoNoOc) : '',
+        tipo_orden: (location.state as any)?.tipoOrden || 'offset',
+        detalle: pedidoObservaciones ? { observaciones: String(pedidoObservaciones) } : undefined,
       } as OrdenData);
       const token = localStorage.getItem('token');
       fetch(`${apiUrl}/api/ordenTrabajo/proximoNumero`, {
@@ -1162,6 +1373,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       setTipoPapelExceso(ordenData.detalle?.tipo_papel_exceso || '');
       setGuillotinaPliegosCortar(ordenData.detalle?.guillotina_pliegos_cortar || '');
       setGuillotinaTamanoCorte(ordenData.detalle?.guillotina_tamano_corte || '');
+      setTamanoPliego(ordenData.detalle?.tamano_pliego || '');
       setGuillotinaCabidaCorte(ordenData.detalle?.guillotina_cabida_corte || '');
       setPrensasPliegosImprimir(ordenData.detalle?.prensas_pliegos_imprimir || '');
       setPrensasCabidaImpresion(ordenData.detalle?.prensas_cabida_impresion || '');
@@ -1196,6 +1408,11 @@ const OrdendeTrabajoEditar: React.FC = () => {
         setCantidadPliegosCompra(ordenData.detalle?.cantidad_pliegos_compra || '');
         setExceso(ordenData.detalle?.exceso || '');
         setTotalPliegos(ordenData.detalle?.total_pliegos || '');
+        setCabidaProducto(ordenData.detalle?.cabida_producto || '');
+        setCabidaCorte(ordenData.detalle?.guillotina_cabida_corte || ordenData.detalle?.cabida_corte || '');
+        setFormatosAImprimir(ordenData.detalle?.prensas_pliegos_imprimir || ordenData.detalle?.formatos_a_imprimir || '');
+        setCabidaImpFormato(ordenData.detalle?.prensas_cabida_impresion || ordenData.detalle?.cabida_imp_formato || '');
+        setTotalImpresion(ordenData.detalle?.prensas_total_impresion || ordenData.detalle?.total_impresion || '');
         setTamano(ordenData.detalle?.tamano || '');
         setTamanoAbierto1(ordenData.detalle?.tamano_abierto_1 || '');
         setTamanoCerrado1(ordenData.detalle?.tamano_cerrado_1 || '');
@@ -1326,18 +1543,21 @@ const OrdendeTrabajoEditar: React.FC = () => {
     });
     
     setVendedor(detalleResponsables.vendedor || '');
-    setPreprensaResponsable(detalleResponsables.preprensa_responsable || detalleResponsables.preprensa || '');
-    setImpresionResponsable(detalleResponsables.impresion_responsable || detalleResponsables.prensa || '');
-    setLaminadoResponsable(detalleResponsables.laminado_responsable || detalleResponsables.laminado_barnizado || '');
-    setBarnizadoResponsable(detalleResponsables.barnizado_responsable || '');
-    setTroqueladoFlexibleResponsable(detalleResponsables.troquelado_flexible_responsable || detalleResponsables.troquelado || '');
+    setFacturadoResponsable(detalleResponsables.facturado || '');
+    const responsablesOffsetPersonalizados = normalizarResponsablesOffsetPersonalizados(detalleResponsables.trazabilidad_proceso);
+    setPreprensaResponsable(responsablesOffsetPersonalizados.preprensa || detalleResponsables.preprensa_responsable || detalleResponsables.preprensa || '');
+    setImpresionResponsable(detalleResponsables.impresion_responsable || '');
+    setPrensaOffsetResponsable(responsablesOffsetPersonalizados.impresion || detalleResponsables.prensa || detalleResponsables.prensa_offset_responsable || '');
+    setLaminadoResponsable(responsablesOffsetPersonalizados.plastificado || detalleResponsables.laminado_responsable || detalleResponsables.laminado_barnizado || '');
+    setBarnizadoResponsable(responsablesOffsetPersonalizados.barnizado || detalleResponsables.barnizado_responsable || '');
+    setTroqueladoFlexibleResponsable(responsablesOffsetPersonalizados.troquelado || detalleResponsables.troquelado_flexible_responsable || detalleResponsables.troquelado || '');
     setTroqueladoPlanoResponsable(detalleResponsables.troquelado_plano_responsable || '');
     setRebobinadoResponsable(detalleResponsables.rebobinado_responsable || '');
     setRefiladoTermoencogibleResponsable(detalleResponsables.refilado_termoencogible_responsable || '');
     setSelladoTermoencogibleResponsable(detalleResponsables.sellado_termoencogible_responsable || '');
     setCorteTermoencogibleResponsable(detalleResponsables.corte_termoencogible_responsable || '');
-    setTerminadoResponsable(detalleResponsables.terminado_responsable || detalleResponsables.terminados || '');
-    setLiberacionProductoResponsable(detalleResponsables.liberacion_producto || '');
+    setTerminadoResponsable(responsablesOffsetPersonalizados.terminado || detalleResponsables.terminado_responsable || detalleResponsables.terminados || '');
+    setLiberacionProductoResponsable(responsablesOffsetPersonalizados.liberacion_producto || detalleResponsables.liberacion_producto || '');
 
     setTrazabilidadProceso(normalizarTrazabilidadProceso(detalleResponsables.trazabilidad_proceso));
     setProcesosDigitalSeleccionados(normalizarProcesosDigitalSeleccionados(detalleResponsables.trazabilidad_proceso));
@@ -1346,7 +1566,6 @@ const OrdendeTrabajoEditar: React.FC = () => {
     setMostrarTotalMetrosDigital(normalizarMostrarTotalMetros(detalleResponsables.trazabilidad_proceso));
     setMostrarObservacionesInfoTecnicaDigital(normalizarMostrarObservacionesInfoTecnica(detalleResponsables.trazabilidad_proceso));
 
-    const responsablesOffsetPersonalizados = normalizarResponsablesOffsetPersonalizados(detalleResponsables.trazabilidad_proceso);
     setGuillotinadoResponsable(responsablesOffsetPersonalizados.guillotinado);
     setPegadoResponsable(responsablesOffsetPersonalizados.pegado);
     setEncoladoResponsable(responsablesOffsetPersonalizados.encolado);
@@ -1693,6 +1912,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
 
   // Modificar crearOrdenTrabajo para mostrar modal de éxito y redirigir
   const crearOrdenTrabajo = async (forzarSinArtes = false) => {
+    if (modoSoloLectura) return;
     console.log('🚀 FRONTEND - Iniciando creación de orden');
     console.log('🔍 FRONTEND - Verificando que la función se ejecute');
     
@@ -1764,9 +1984,9 @@ const pedidoTieneFechasPreCargadas = Boolean(
       impresion_responsable: impresionResponsable,
       // Campos esperados por el upsert de detalle offset
       preprensa: preprensaResponsable,
-      prensa: impresionResponsable,
+      prensa: prensaOffsetResponsable,
       terminados: terminadoResponsable,
-      facturado: null,
+      facturado: facturadoResponsable || null,
       laminado_responsable: laminadoResponsable,
       barnizado_responsable: barnizadoResponsable,
       troquelado_flexible_responsable: troqueladoFlexibleResponsable,
@@ -1811,9 +2031,16 @@ const pedidoTieneFechasPreCargadas = Boolean(
         codigo_producto: codigo_producto,
         espesor_material: materialEspesor,
         corte_material: corteMaterial,
+        tamano_pliego: tamanoPliego,
+        cabida_producto: cabidaProducto,
         cantidad_pliegos_compra: cantidadPliegosCompra,
         exceso: exceso,
         total_pliegos: totalPliegos,
+        guillotina_tamano_corte: guillotinaTamanoCorte,
+        cabida_corte: cabidaCorte,
+        formatos_a_imprimir: formatosAImprimir,
+        cabida_imp_formato: cabidaImpFormato,
+        total_impresion: totalImpresion,
         tamano: tamano,
         tamano_abierto_1: tamanoAbierto1,
         tamano_cerrado_1: tamanoCerrado1,
@@ -1870,6 +2097,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
 
   // Función para mostrar modal de confirmación de actualización
   const confirmarActualizacion = () => {
+    if (modoSoloLectura) return;
     if (!puedeActualizarOrden) {
       toast.info('Esta orden ya fue enviada a producción y solo un usuario admin puede actualizarla. Usa Crear como Nueva.');
       return;
@@ -1878,6 +2106,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
   };
   // Función para ejecutar la actualización después de confirmar
   const ejecutarActualizacion = async () => {
+    if (modoSoloLectura) return;
     setShowConfirmUpdateModal(false);
     console.log('🚀 FRONTEND - Iniciando actualización de orden');
     console.log('📋 FRONTEND - ordenId:', ordenId);
@@ -1935,6 +2164,10 @@ const pedidoTieneFechasPreCargadas = Boolean(
           ...(tipoOrdenSeleccionado === 'digital' ? {} : { estado }),
           notas_observaciones: notasObservaciones,
           vendedor,
+          facturado: facturadoResponsable || null,
+          preprensa: preprensaResponsable,
+          prensa: prensaOffsetResponsable,
+          terminados: terminadoResponsable,
           preprensa_responsable: preprensaResponsable,
           impresion_responsable: impresionResponsable,
           laminado_responsable: laminadoResponsable,
@@ -1977,9 +2210,16 @@ const pedidoTieneFechasPreCargadas = Boolean(
             codigo_producto: codigo_producto,
             espesor_material: materialEspesor,
             corte_material: corteMaterial,
+            tamano_pliego: tamanoPliego,
             cantidad_pliegos_compra: cantidadPliegosCompra,
             exceso: exceso,
             total_pliegos: totalPliegos,
+            guillotina_tamano_corte: guillotinaTamanoCorte,
+            cabida_producto: cabidaProducto,
+            cabida_corte: cabidaCorte,
+            formatos_a_imprimir: formatosAImprimir,
+            cabida_imp_formato: cabidaImpFormato,
+            total_impresion: totalImpresion,
             tamano: tamano,
             tamano_abierto_1: tamanoAbierto1,
             tamano_cerrado_1: tamanoCerrado1,
@@ -2017,11 +2257,13 @@ const pedidoTieneFechasPreCargadas = Boolean(
 
   // Función para mostrar modal de confirmación de crear como nueva
   const confirmarCrearComoNueva = () => {
+    if (modoSoloLectura) return;
     setShowConfirmCreateNewModal(true);
   };
 
   // Función para ejecutar la creación como nueva después de confirmar
   const ejecutarCrearComoNueva = async (forzarSinArtes = false) => {
+    if (modoSoloLectura) return;
     setShowConfirmCreateNewModal(false);
     console.log('🚀 FRONTEND - Iniciando creación de orden como nueva');
     console.log('📋 FRONTEND - ordenId actual:', ordenId);
@@ -2089,6 +2331,10 @@ const pedidoTieneFechasPreCargadas = Boolean(
         ...(tipoOrdenSeleccionado === 'digital' ? {} : { estado: 'pendiente' }),
         notas_observaciones: notasObservaciones,
         vendedor,
+        facturado: facturadoResponsable || null,
+        preprensa: preprensaResponsable,
+        prensa: prensaOffsetResponsable,
+        terminados: terminadoResponsable,
         preprensa_responsable: preprensaResponsable,
         impresion_responsable: impresionResponsable,
         laminado_responsable: laminadoResponsable,
@@ -2132,9 +2378,16 @@ const pedidoTieneFechasPreCargadas = Boolean(
           material: material,
           codigo_producto: codigo_producto,
           corte_material: corteMaterial,
+          tamano_pliego: tamanoPliego,
           cantidad_pliegos_compra: cantidadPliegosCompra,
           exceso: exceso,
           total_pliegos: totalPliegos,
+          guillotina_tamano_corte: guillotinaTamanoCorte,
+          cabida_producto: cabidaProducto,
+          cabida_corte: cabidaCorte,
+          formatos_a_imprimir: formatosAImprimir,
+          cabida_imp_formato: cabidaImpFormato,
+          total_impresion: totalImpresion,
           tamano: tamano,
           tamano_abierto_1: tamanoAbierto1,
           tamano_cerrado_1: tamanoCerrado1,
@@ -2217,8 +2470,24 @@ const pedidoTieneFechasPreCargadas = Boolean(
     return 'Vas a crear una orden nueva sin artes aprobados.';
   };
 
+  if ((ordenId || cotizacionId) && !ordenData) {
+    return <p>Cargando orden de trabajo...</p>;
+  }
+
   return (
     <>
+      {modoSoloLectura && (
+        <div className="fixed top-3 right-3 z-[100] flex items-center gap-3 rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
+          <span>Vista de solo lectura</span>
+          <button
+            type="button"
+            className="rounded bg-white/15 px-3 py-1 hover:bg-white/25"
+            onClick={() => navigate(-1)}
+          >
+            Volver
+          </button>
+        </div>
+      )}
       {/* Modal de selección de tipo de orden (solo creación) */}
       {showTipoOrdenModal && !ordenId && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -2242,7 +2511,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
           </div>
         </div>
       )}
-      <div className="min-h-screen bg-gray-100">
+      <div className="min-h-screen bg-gray-100" inert={modoSoloLectura}>
         <div className="container mx-auto px-4 py-4">
           {/* Encabezado */}
           <div className="bg-white rounded-lg shadow-md p-4 mb-4">
@@ -2251,7 +2520,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
                 <Logo/>
               </div>
               <h2 className="text-xl font-bold text-gray-800 flex-1 text-center">
-                Orden de Trabajo
+                Orden de Trabajo {tipoOrdenSeleccionado === 'digital' ? 'Digital' : 'Offset'}
               </h2>
             </div>
 
@@ -2483,11 +2752,23 @@ const pedidoTieneFechasPreCargadas = Boolean(
               setMaterialEspesor={setMaterialEspesor}
               corteMaterial={corteMaterial}
               setCorteMaterial={setCorteMaterial}
+              tamanoPliego={tamanoPliego}
+              setTamanoPliego={setTamanoPliego}
+              cabidaProducto={cabidaProducto}
+              setCabidaProducto={setCabidaProducto}
               cantidadPliegosCompra={cantidadPliegosCompra}
               setCantidadPliegosCompra={setCantidadPliegosCompra}
               exceso={exceso}
               setExceso={setExceso}
               totalPliegos={totalPliegos}
+              cabidaCorte={cabidaCorte}
+              setCabidaCorte={setCabidaCorte}
+              guillotinaTamanoCorte={guillotinaTamanoCorte}
+              setGuillotinaTamanoCorte={setGuillotinaTamanoCorte}
+              formatosAImprimir={formatosAImprimir}
+              cabidaImpFormato={cabidaImpFormato}
+              setCabidaImpFormato={setCabidaImpFormato}
+              totalImpresion={totalImpresion}
               impresion={impresion}
               setImpresion={setImpresion}
               instruccionesImpresion={instruccionesImpresion}
@@ -2521,7 +2802,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
                     <EditableCombo
                       value={vendedor}
                       onChange={setVendedor}
-                      options={vendedoresList.map(v => v.nombre)}
+                      options={vendedoresList.map(v => [v.nombre, v.apellido].filter(Boolean).join(' '))}
                       placeholder="-- Seleccione vendedor --"
                     />
                   </div>
@@ -2628,6 +2909,19 @@ const pedidoTieneFechasPreCargadas = Boolean(
                         <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="time" value={trazabilidadProceso.liberacion_producto.hora_fin} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'hora_fin', e.target.value)} /></td>
                         <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="text" value={trazabilidadProceso.liberacion_producto.cantidad} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'cantidad', e.target.value)} /></td>
                         <td className="px-2 py-2 border min-w-[220px]"><input className="w-full border rounded px-2 py-1" type="text" value={trazabilidadProceso.liberacion_producto.observaciones} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'observaciones', e.target.value)} /></td>
+                      </tr>
+                      <tr className="bg-blue-50">
+                        <td className="px-2 py-2 border font-medium">Facturado</td>
+                        <td className="px-2 py-2 border min-w-[180px]">
+                          <input
+                            className="w-full border rounded px-2 py-1 text-sm"
+                            type="text"
+                            value={facturadoResponsable}
+                            onChange={e => setFacturadoResponsable(e.target.value)}
+                            placeholder="Responsable"
+                          />
+                        </td>
+                        <td className="px-2 py-2 border" colSpan={7}></td>
                       </tr>
                     </tbody>
                   </table>
@@ -2775,11 +3069,11 @@ const pedidoTieneFechasPreCargadas = Boolean(
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Vendedor</label>
-                    <input
-                      className="w-full px-2 py-1 border border-gray-300 rounded focus:outline-none"
-                      type="text"
+                    <EditableCombo
                       value={vendedor}
-                      onChange={e => setVendedor(e.target.value)}
+                      onChange={setVendedor}
+                      options={vendedoresList.map(v => [v.nombre, v.apellido].filter(Boolean).join(' '))}
+                      placeholder="-- Seleccione vendedor --"
                     />
                   </div>
                 </div>
@@ -2856,8 +3150,8 @@ const pedidoTieneFechasPreCargadas = Boolean(
                           key: 'impresion',
                           trazabilidadKey: 'impresion',
                           label: 'Prensa',
-                          responsable: impresionResponsable,
-                          setResponsable: setImpresionResponsable,
+                          responsable: prensaOffsetResponsable,
+                          setResponsable: setPrensaOffsetResponsable,
                         },
                         {
                           key: 'barnizado',
@@ -2933,7 +3227,15 @@ const pedidoTieneFechasPreCargadas = Boolean(
                         procesosOffsetSeleccionados.includes(proceso.key as OffsetProcessKey) && (
                         <tr key={proceso.key} className="odd:bg-white even:bg-gray-50">
                           <td className="px-2 py-2 border font-medium">{proceso.label}</td>
-                          <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="text" value={proceso.responsable} onChange={e => proceso.setResponsable(e.target.value)} /></td>
+                          <td className="px-2 py-2 border min-w-[180px]">
+                            <input
+                              className="w-full border rounded px-2 py-1 text-sm"
+                              type="text"
+                              value={proceso.responsable}
+                              onChange={e => proceso.setResponsable(e.target.value)}
+                              placeholder="Responsable"
+                            />
+                          </td>
                           <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="date" value={trazabilidadProceso[proceso.trazabilidadKey as keyof TrazabilidadProceso].fecha_inicio} onChange={e => actualizarCampoTrazabilidad(proceso.trazabilidadKey as keyof TrazabilidadProceso, 'fecha_inicio', e.target.value)} /></td>
                           <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="time" value={trazabilidadProceso[proceso.trazabilidadKey as keyof TrazabilidadProceso].hora_inicio} onChange={e => actualizarCampoTrazabilidad(proceso.trazabilidadKey as keyof TrazabilidadProceso, 'hora_inicio', e.target.value)} /></td>
                           <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="date" value={trazabilidadProceso[proceso.trazabilidadKey as keyof TrazabilidadProceso].fecha_fin} onChange={e => actualizarCampoTrazabilidad(proceso.trazabilidadKey as keyof TrazabilidadProceso, 'fecha_fin', e.target.value)} /></td>
@@ -2943,6 +3245,44 @@ const pedidoTieneFechasPreCargadas = Boolean(
                         </tr>
                         )
                       ))}
+                      {/* Liberación de Producto - siempre visible */}
+                      <tr className="bg-green-50">
+                        <td className="px-2 py-2 border font-medium">Liberación Producto</td>
+                        <td className="px-2 py-2 border min-w-[180px]">
+                          <input
+                            className="w-full border rounded px-2 py-1 text-sm"
+                            type="text"
+                            value={liberacionProductoResponsable}
+                            onChange={e => setLiberacionProductoResponsable(e.target.value)}
+                            placeholder="Responsable"
+                          />
+                        </td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="date" value={trazabilidadProceso.liberacion_producto.fecha_inicio} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'fecha_inicio', e.target.value)} /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="time" value={trazabilidadProceso.liberacion_producto.hora_inicio} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'hora_inicio', e.target.value)} /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="date" value={trazabilidadProceso.liberacion_producto.fecha_fin} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'fecha_fin', e.target.value)} /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="time" value={trazabilidadProceso.liberacion_producto.hora_fin} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'hora_fin', e.target.value)} /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="text" value={trazabilidadProceso.liberacion_producto.cantidad} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'cantidad', e.target.value)} /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="text" value={trazabilidadProceso.liberacion_producto.observaciones} onChange={e => actualizarCampoTrazabilidad('liberacion_producto', 'observaciones', e.target.value)} /></td>
+                      </tr>
+                      {/* Facturado - siempre visible */}
+                      <tr className="bg-blue-50">
+                        <td className="px-2 py-2 border font-medium">Facturado</td>
+                        <td className="px-2 py-2 border min-w-[180px]">
+                          <input
+                            className="w-full border rounded px-2 py-1 text-sm"
+                            type="text"
+                            value={facturadoResponsable}
+                            onChange={e => setFacturadoResponsable(e.target.value)}
+                            placeholder="Responsable"
+                          />
+                        </td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="date" /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="time" /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="date" /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="time" /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="text" /></td>
+                        <td className="px-2 py-2 border"><input className="w-full border rounded px-2 py-1" type="text" /></td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -3079,19 +3419,17 @@ const pedidoTieneFechasPreCargadas = Boolean(
           </div>
 
                      {/* Botones */}
-           <div className="bg-white rounded-lg shadow-md p-4">
+           {!modoSoloLectura && <div className="bg-white rounded-lg shadow-md p-4">
              <div className="flex justify-end gap-4">
                
                
-               {ordenId && (
-                 <button
-                   type="button"
-                   className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded transition-colors"
-                   onClick={() => { if (ordenId) void verPDF(Number(ordenId)); }}
-                 >
-                   Ver PDF/Imprimir
-                 </button>
-               )}
+               <button
+                 type="button"
+                 className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded transition-colors"
+                 onClick={() => { void guardarYVerPDF(); }}
+               >
+                 Ver PDF/Imprimir
+               </button>
                
                {!ordenId ? (
                  <button type="button" className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded transition-colors" onClick={() => { void crearOrdenTrabajo(); }}>
@@ -3130,8 +3468,8 @@ const pedidoTieneFechasPreCargadas = Boolean(
                >
                  Cancelar
                </button>
-             </div>
            </div>
+           </div>}
         </div>
       </div>
 
