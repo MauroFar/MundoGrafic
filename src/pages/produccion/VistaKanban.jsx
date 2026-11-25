@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { 
   FaClock, 
   FaPlay, 
-  FaEye, 
   FaCheckCircle, 
   FaExclamationTriangle,
   FaUser,
@@ -11,9 +10,10 @@ import {
   FaArrowRight,
   FaFilter,
   FaSync,
-  FaTimes
+  FaTimes,
+  FaChevronDown,
+  FaChevronRight
 } from 'react-icons/fa';
-import OrdenDetalleModal from '../../components/OrdenDetalleModal';
 import ModalRegistroEjecucion from './ModalRegistroEjecucion';
 
 // ─── Modal para asignar una orden a la cola de un proceso ───────────────────
@@ -60,6 +60,122 @@ const ModalConfirmacionProceso = ({ datos, onConfirmar, onCancelar }) => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /* eslint-disable react/prop-types */
+const ModalConfirmacionInicioProceso = ({ datos, onConfirmar, onCancelar }) => {
+  if (!datos) return null;
+
+  return (
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-md rounded-xl bg-white shadow-2xl">
+        <div className="border-b border-gray-200 px-6 py-4">
+          <h3 className="text-base font-semibold text-gray-900">
+            {datos.reanudar ? 'Confirmar reanudación' : 'Confirmar inicio de proceso'}
+          </h3>
+          <p className="mt-1 text-xs text-gray-500">
+            OT #{datos.orden.numero_orden} · {datos.etapa.titulo}
+          </p>
+        </div>
+        <div className="space-y-2 px-6 py-4 text-sm text-gray-700">
+          <p>
+            {datos.reanudar
+              ? 'Al confirmar, se reanudará el cronómetro desde la hora actual.'
+              : 'Al confirmar, el proceso iniciará y comenzará a contar el tiempo desde la hora actual.'}
+          </p>
+          <p className="text-xs text-gray-500">La hora se registrará al confirmar esta acción.</p>
+        </div>
+        <div className="flex gap-3 border-t border-gray-100 px-6 py-4">
+          <button onClick={onCancelar} className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+            Cancelar
+          </button>
+          <button onClick={onConfirmar} className="flex-1 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">
+            {datos.reanudar ? 'Confirmar reanudación' : 'Iniciar proceso'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ModalFinalizacionProceso = ({
+  datos,
+  etapaDestinoId,
+  setEtapaDestinoId,
+  observacion,
+  setObservacion,
+  onConfirmar,
+  onCancelar,
+}) => {
+  if (!datos) return null;
+
+  const tieneDestinos = datos.destinos.length > 0;
+  return (
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-md rounded-xl bg-white shadow-2xl">
+        <div className="border-b border-gray-200 px-6 py-4">
+          <h3 className="text-base font-semibold text-gray-900">Confirmar finalización</h3>
+          <p className="mt-1 text-xs text-gray-500">
+            OT #{datos.orden.numero_orden} · {datos.etapa.titulo}
+          </p>
+        </div>
+        <div className="space-y-3 px-6 py-4">
+          <p className="text-sm text-gray-700">
+            Al confirmar, se cerrará este proceso y se registrará la hora actual.
+          </p>
+          {tieneDestinos ? (
+            <div>
+              <label htmlFor="siguiente-proceso" className="mb-1 block text-xs font-medium text-gray-700">
+                Proceso siguiente
+              </label>
+              <select
+                id="siguiente-proceso"
+                value={etapaDestinoId}
+                onChange={(event) => setEtapaDestinoId(event.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="">Selecciona el proceso destino</option>
+                {datos.destinos.map((etapa) => (
+                  <option key={etapa.id} value={etapa.id}>{etapa.titulo}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-500">
+                La orden quedará en cola del proceso elegido. Su tiempo empezará al pulsar «Iniciar».
+              </p>
+            </div>
+          ) : (
+            <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+              No hay más procesos en este flujo. La orden quedará marcada como finalizada.
+            </p>
+          )}
+          <div>
+            <label htmlFor="observacion-finalizacion" className="mb-1 block text-xs font-medium text-gray-700">
+              Observaciones <span className="font-normal text-gray-500">(opcional)</span>
+            </label>
+            <textarea
+              id="observacion-finalizacion"
+              rows={3}
+              value={observacion}
+              onChange={(event) => setObservacion(event.target.value)}
+              placeholder="Agrega detalles del proceso terminado o indicaciones para la siguiente área"
+              className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+        <div className="flex gap-3 border-t border-gray-100 px-6 py-4">
+          <button onClick={onCancelar} className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+            Cancelar
+          </button>
+          <button
+            onClick={onConfirmar}
+            disabled={tieneDestinos && !etapaDestinoId}
+            className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {tieneDestinos ? 'Finalizar y enviar a cola' : 'Finalizar orden'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const ModalPausaProceso = ({ datos, motivo, setMotivo, onConfirmar, onCancelar }) => {
   if (!datos) return null;
 
@@ -73,6 +189,9 @@ const ModalPausaProceso = ({ datos, motivo, setMotivo, onConfirmar, onCancelar }
           </p>
         </div>
         <div className="space-y-2 px-6 py-4">
+          <p className="text-sm text-gray-700">
+            Al confirmar, se pausará el cronómetro y se registrará la hora actual.
+          </p>
           <label htmlFor="motivo-pausa" className="block text-xs font-medium text-gray-700">
             Motivo de la pausa <span className="text-red-600">*</span>
           </label>
@@ -85,6 +204,7 @@ const ModalPausaProceso = ({ datos, motivo, setMotivo, onConfirmar, onCancelar }
             placeholder="Ej.: esperando aprobación, falta de material..."
             className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
           />
+          <p className="text-xs text-gray-500">La hora se registrará al confirmar esta acción.</p>
         </div>
         <div className="flex gap-3 border-t border-gray-100 px-6 py-4">
           <button onClick={onCancelar} className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
@@ -102,27 +222,57 @@ const ModalPausaProceso = ({ datos, motivo, setMotivo, onConfirmar, onCancelar }
     </div>
   );
 };
-/* eslint-enable react/prop-types */
 
-const tituloEtapaTerminada = (etapa) => {
-  const clave = String(etapa?.id || '').toLowerCase();
-  const titulos = {
-    en_preprensa: 'Preprensa terminada',
-    preprensa: 'Preprensa terminada',
-    en_prensa: 'Impresión terminada',
-    impresion: 'Impresión terminada',
-    laminado: 'Laminado terminado',
-    barnizado: 'Barnizado terminado',
-    guillotinado: 'Guillotinado terminado',
-    plastificado: 'Plastificado terminado',
-    troquelado: 'Troquelado terminado',
-    pegado: 'Pegado terminado',
-    terminados: 'Acabados terminados',
-    terminados_mg: 'Terminados MG finalizados',
-    terminados_externos: 'Terminados externos finalizados',
-  };
-  return titulos[clave] || `Proceso ${etapa?.titulo || ''} terminado`.trim();
+const ModalCancelarProduccion = ({ datos, motivo, setMotivo, guardando, onConfirmar, onCancelar }) => {
+  if (!datos) return null;
+
+  return (
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-md rounded-xl bg-white shadow-2xl">
+        <div className="border-b border-gray-200 px-6 py-4">
+          <h3 className="text-base font-semibold text-red-700">Cancelar orden de producción</h3>
+          <p className="mt-1 text-xs text-gray-500">
+            OT #{datos.orden.numero_orden} · {datos.etapa.titulo}
+          </p>
+        </div>
+        <div className="space-y-2 px-6 py-4">
+          <p className="text-sm text-gray-700">
+            La orden saldrá del proceso actual. La cancelación y su motivo quedarán registrados en el historial.
+          </p>
+          <label htmlFor="motivo-cancelacion-kanban" className="block text-xs font-medium text-gray-700">
+            Motivo de cancelación <span className="text-red-600">*</span>
+          </label>
+          <textarea
+            id="motivo-cancelacion-kanban"
+            rows={3}
+            autoFocus
+            value={motivo}
+            onChange={(event) => setMotivo(event.target.value)}
+            placeholder="Describe por qué se cancela esta orden"
+            className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:ring-1 focus:ring-red-500"
+          />
+        </div>
+        <div className="flex gap-3 border-t border-gray-100 px-6 py-4">
+          <button
+            onClick={onCancelar}
+            disabled={guardando}
+            className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            Volver
+          </button>
+          <button
+            onClick={onConfirmar}
+            disabled={guardando || !motivo.trim()}
+            className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {guardando ? 'Cancelando...' : 'Confirmar cancelación'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 };
+/* eslint-enable react/prop-types */
 
 const VistaKanban = () => {
   const apiUrl = import.meta.env.VITE_API_URL;
@@ -176,9 +326,12 @@ const VistaKanban = () => {
     en_prensa: [],
     terminados: [],
     liberado: [],
-    entregado: []
+    entregado: [],
+    __finalizadas: [],
+    __canceladas: [],
   });
   const [ordenesPendientes, setOrdenesPendientes] = useState([]);
+  const [gruposColapsados, setGruposColapsados] = useState({});
 
   const [loading, setLoading] = useState(true);
   const [draggedItem, setDraggedItem] = useState(null);
@@ -196,15 +349,20 @@ const VistaKanban = () => {
   ]);
   const [workflowType, setWorkflowType] = useState('digital');
   const [avisoKanban, setAvisoKanban] = useState('');
-  const [showOrdenModal, setShowOrdenModal] = useState(false);
-  const [ordenDetalleModal, setOrdenDetalleModal] = useState(null);
   const [qaGates, setQaGates] = useState({});
   const [selectorProcesoAbierto, setSelectorProcesoAbierto] = useState(null); // key = `${ordenId}:${columnaId}`
   const [dropdownCoords, setDropdownCoords] = useState({ top: 0, left: 0, width: 0 });
   const [registroEjecucion, setRegistroEjecucion] = useState(null); // { orden, etapa }
   const [confirmacionProceso, setConfirmacionProceso] = useState(null); // { orden, columnaDestinoId, etapaTitulo }
+  const [confirmacionInicioProceso, setConfirmacionInicioProceso] = useState(null); // { orden, etapa, reanudar }
+  const [confirmacionFinalizacion, setConfirmacionFinalizacion] = useState(null); // { orden, etapa, destinos }
+  const [etapaDestinoFinalizacion, setEtapaDestinoFinalizacion] = useState('');
+  const [observacionFinalizacion, setObservacionFinalizacion] = useState('');
   const [pausaProceso, setPausaProceso] = useState(null); // { orden, etapa }
   const [motivoPausa, setMotivoPausa] = useState('');
+  const [cancelacionProduccion, setCancelacionProduccion] = useState(null); // { orden, etapa }
+  const [motivoCancelacionProduccion, setMotivoCancelacionProduccion] = useState('');
+  const [guardandoCancelacion, setGuardandoCancelacion] = useState(false);
   const [operacionesPreview, setOperacionesPreview] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(OPERACIONES_PREVIEW_KEY) || '{}');
@@ -251,10 +409,10 @@ const VistaKanban = () => {
     );
   };
 
-  // Ocultar siempre las columnas de 'liberado' y 'entregado' en la vista Kanban
+  // Ocultar las columnas terminales y de cancelación de la vista de procesos.
   // (esas vistas tienen interfaces propias en el menú). Esto aplica tanto a
   // 'offset' como a 'digital'.
-  const columnasVisibles = columnas.filter((c) => !['liberado', 'entregado'].includes(c.id));
+  const columnasVisibles = columnas.filter((c) => !['liberado', 'entregado', 'cancelado'].includes(String(c.id).toLowerCase()));
 
   // ── Timestamps de inicio/fin por etapa (persistidos en localStorage) ──────
   const getAllTimestamps = () => {
@@ -390,6 +548,59 @@ const VistaKanban = () => {
     });
   };
 
+  const abrirCancelacionProduccion = (orden, etapa) => {
+    setMotivoCancelacionProduccion('');
+    setCancelacionProduccion({ orden, etapa });
+  };
+
+  const confirmarCancelacionProduccion = async () => {
+    if (!cancelacionProduccion || !motivoCancelacionProduccion.trim()) return;
+    const { orden, etapa } = cancelacionProduccion;
+    setGuardandoCancelacion(true);
+
+    try {
+      const tipoOrden = String(orden.tipo_orden || workflowType).toLowerCase() === 'digital'
+        ? 'digital'
+        : 'offset';
+      const token = localStorage.getItem('token');
+      const response = await fetch(
+        `${apiUrl}/api/ordenTrabajo/${tipoOrden}/${orden.id}/cancelar-produccion`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ motivo_cancelacion: motivoCancelacionProduccion.trim() }),
+        },
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.error || 'No se pudo cancelar la orden de producción.');
+      }
+
+      const operacion = operacionesPreview[operacionPreviewKey(orden.id)] || {};
+      const tiempoAcumuladoMs = (operacion.tiempoAcumuladoMs || 0)
+        + (operacion.iniciadoEn
+          ? Math.max(0, Date.now() - Number(operacion.iniciadoEn))
+          : 0);
+      guardarOperacionPreview(orden, '__canceladas', 'cancelado', {
+        iniciadoEn: null,
+        canceladoEn: new Date().toISOString(),
+        motivoCancelacion: motivoCancelacionProduccion.trim(),
+        tiempoAcumuladoMs,
+      });
+      setCancelacionProduccion(null);
+      setMotivoCancelacionProduccion('');
+      setAvisoKanban(`Producción de la OT #${orden.numero_orden} cancelada correctamente.`);
+    } catch (error) {
+      console.error('Error al cancelar orden desde Kanban:', error);
+      setAvisoKanban(error.message || 'No se pudo cancelar la orden de producción.');
+    } finally {
+      setGuardandoCancelacion(false);
+    }
+  };
+
   const iniciarProcesoPreview = (orden, etapaId) => {
     const operacion = operacionesPreview[operacionPreviewKey(orden.id)] || {};
     guardarOperacionPreview(orden, etapaId, 'en_curso', {
@@ -397,6 +608,18 @@ const VistaKanban = () => {
       etapasCompletadas: operacion.etapasCompletadas || [],
       tiempoAcumuladoMs: operacion.tiempoAcumuladoMs || 0,
     });
+  };
+
+  const abrirConfirmacionInicio = (orden, etapa, reanudar = false) => {
+    setConfirmacionInicioProceso({ orden, etapa, reanudar });
+  };
+
+  const confirmarInicioProceso = () => {
+    if (!confirmacionInicioProceso) return;
+    const { orden, etapa, reanudar } = confirmacionInicioProceso;
+    if (reanudar) reanudarProcesoPreview(orden, etapa.id);
+    else iniciarProcesoPreview(orden, etapa.id);
+    setConfirmacionInicioProceso(null);
   };
 
   const abrirPausaProcesoPreview = (orden, etapa) => {
@@ -409,14 +632,15 @@ const VistaKanban = () => {
     const { orden, etapa } = pausaProceso;
     const operacion = operacionesPreview[operacionPreviewKey(orden.id)] || {};
     const pausas = operacion.pausas || [];
+    const pausadoEn = new Date().toISOString();
     guardarOperacionPreview(orden, etapa.id, 'pausado', {
       iniciadoEn: null,
       tiempoAcumuladoMs: (operacion.tiempoAcumuladoMs || 0)
         + Math.max(0, Date.now() - Number(operacion.iniciadoEn || Date.now())),
-      pausas: [...pausas, { motivo: motivoPausa.trim(), fecha: new Date().toISOString() }],
+      pausas: [...pausas, { motivo: motivoPausa.trim(), fecha: pausadoEn }],
       historialPausas: [
         ...(operacion.historialPausas || []),
-        { etapaId: etapa.id, etapaTitulo: etapa.titulo, motivo: motivoPausa.trim(), fecha: new Date().toISOString() },
+        { etapaId: etapa.id, etapaTitulo: etapa.titulo, motivo: motivoPausa.trim(), fecha: pausadoEn },
       ],
     });
     setPausaProceso(null);
@@ -431,11 +655,27 @@ const VistaKanban = () => {
     });
   };
 
-  const finalizarProcesoPreview = (orden, etapaId) => {
+  const abrirConfirmacionFinalizacion = (orden, etapa) => {
     const operacion = operacionesPreview[operacionPreviewKey(orden.id)] || {};
+    const etapasOperativas = columnas.filter(
+      (item) => !['pendiente', 'liberado', 'entregado', 'cancelado'].includes(String(item.id).toLowerCase()),
+    );
+    const indiceActual = etapasOperativas.findIndex((item) => String(item.id) === String(etapa.id));
+    const destinos = etapasOperativas.filter(
+      (item, index) => index > indiceActual
+        && !(operacion.etapasCompletadas || []).some((id) => String(id) === String(item.id)),
+    );
+    setEtapaDestinoFinalizacion('');
+    setObservacionFinalizacion('');
+    setConfirmacionFinalizacion({ orden, etapa, destinos });
+  };
+
+  const finalizarProcesoPreview = (orden, etapaId, etapaDestinoId, observacion) => {
+    const operacion = operacionesPreview[operacionPreviewKey(orden.id)] || {};
+    const ahora = new Date();
     const tiempoFinalMs = (operacion.tiempoAcumuladoMs || 0)
       + (operacion.iniciadoEn
-        ? Math.max(0, Date.now() - Number(operacion.iniciadoEn))
+        ? Math.max(0, ahora.getTime() - Number(operacion.iniciadoEn))
         : 0);
     const etapasCompletadas = Array.from(new Set([
       ...(operacion.etapasCompletadas || []),
@@ -445,23 +685,50 @@ const VistaKanban = () => {
       ...(operacion.tiemposPorEtapa || {}),
       [etapaId]: tiempoFinalMs,
     };
-    guardarOperacionPreview(orden, etapaId, 'finalizado', {
-      iniciadoEn: null,
-      etapasCompletadas,
-      tiemposPorEtapa,
-      tiempoAcumuladoMs: tiempoFinalMs,
-    });
+    const destino = columnas.find((item) => String(item.id) === String(etapaDestinoId));
+    const nota = observacion.trim();
+    const historialObservaciones = nota
+      ? [
+          ...(operacion.historialObservaciones || []),
+          {
+            etapaOrigenId: etapaId,
+            etapaOrigenTitulo: columnas.find((item) => String(item.id) === String(etapaId))?.titulo || String(etapaId),
+            etapaDestinoId: etapaDestinoId || null,
+            etapaDestinoTitulo: destino?.titulo || 'Orden finalizada',
+            observacion: nota,
+            fecha: ahora.toISOString(),
+          },
+        ]
+      : operacion.historialObservaciones || [];
+    const tieneSiguienteProceso = Boolean(etapaDestinoId);
+    guardarOperacionPreview(
+      orden,
+      tieneSiguienteProceso ? etapaDestinoId : '__finalizadas',
+      tieneSiguienteProceso ? 'en_cola' : 'finalizado',
+      {
+        iniciadoEn: null,
+        etapasCompletadas,
+        tiemposPorEtapa,
+        historialObservaciones,
+        tiempoAcumuladoMs: 0,
+        pausas: [],
+      },
+    );
   };
 
-  const iniciarSiguienteProcesoPreview = (orden, etapaDestino) => {
-    const operacion = operacionesPreview[operacionPreviewKey(orden.id)] || {};
-    guardarOperacionPreview(orden, etapaDestino.id, 'en_curso', {
-      iniciadoEn: Date.now(),
-      etapasCompletadas: operacion.etapasCompletadas || [],
-      tiempoAcumuladoMs: 0,
-      pausas: [],
-    });
-    setSelectorProcesoAbierto(null);
+  const confirmarFinalizacionProceso = () => {
+    if (!confirmacionFinalizacion) return;
+    const { orden, etapa, destinos } = confirmacionFinalizacion;
+    if (destinos.length && !etapaDestinoFinalizacion) return;
+    finalizarProcesoPreview(
+      orden,
+      etapa.id,
+      etapaDestinoFinalizacion || null,
+      observacionFinalizacion,
+    );
+    setConfirmacionFinalizacion(null);
+    setEtapaDestinoFinalizacion('');
+    setObservacionFinalizacion('');
   };
 
   // ── Asignación de una orden a la cola (vista previa local) ────────────────
@@ -764,6 +1031,8 @@ const VistaKanban = () => {
       const colsToUse = colsParam || columnas;
       const ordenesAgrupadas = {};
       colsToUse.forEach(c => { ordenesAgrupadas[c.id] = []; });
+      ordenesAgrupadas.__finalizadas = [];
+      ordenesAgrupadas.__canceladas = [];
       let pendientesAgrupadas = [];
 
       // Filtrar por tipo de orden (offset|digital)
@@ -834,6 +1103,11 @@ const VistaKanban = () => {
         ordenesFiltradas.forEach(orden => {
           const estadoRaw = String(orden.estado || '');
           const estadoNorm = normalize(estadoRaw);
+
+          if (estadoNorm === 'cancelado') {
+            ordenesAgrupadas.__canceladas.push({ ...orden, responsable_actual: orden.vendedor || 'Sin asignar' });
+            return;
+          }
 
           if (estadosSinAsignar.has(estadoNorm)) {
             pendientes.push({ ...orden, responsable_actual: orden.vendedor || 'Sin asignar' });
@@ -977,6 +1251,8 @@ const VistaKanban = () => {
       const colsToUse = colsParam || columnas;
       const empty = {};
       colsToUse.forEach(c => { empty[c.id] = []; });
+      empty.__finalizadas = [];
+      empty.__canceladas = [];
       setOrdenes(empty);
       setOrdenesPendientes([]);
     } finally {
@@ -1106,27 +1382,6 @@ const VistaKanban = () => {
     return `${diasRestantes} días`;
   };
 
-  const openOrdenModal = async (ordenOrId) => {
-    try {
-      const id = (ordenOrId && typeof ordenOrId === 'object') ? ordenOrId.id : ordenOrId;
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${apiUrl}/api/ordenTrabajo/orden/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!response.ok) throw new Error('Error al cargar detalle de la orden');
-      const data = await response.json();
-      setOrdenDetalleModal(data);
-      setShowOrdenModal(true);
-    } catch (e) {
-      console.error('Error abriendo modal de orden:', e);
-    }
-  };
-
-  const closeOrdenModal = () => {
-    setShowOrdenModal(false);
-    setOrdenDetalleModal(null);
-  };
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -1201,16 +1456,6 @@ const VistaKanban = () => {
           </div>
           
      
-          {showOrdenModal && (
-            <OrdenDetalleModal
-              ordenDetalle={ordenDetalleModal}
-              onClose={closeOrdenModal}
-              onEdit={(id) => { closeOrdenModal(); navigate(`/ordendeTrabajo/editar/${id}`); }}
-              onViewPDF={(id) => { window.open(`${apiUrl}/api/ordenTrabajo/${id}/preview`, '_blank'); }}
-              canEdit={false}
-            />
-          )}
-
         </div>
       </div>
 
@@ -1222,7 +1467,7 @@ const VistaKanban = () => {
           <FaExclamationTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
           <p className="flex-1">
             <strong>Vista previa de interfaz:</strong> los cambios de etapa y tiempos se guardan solo en este navegador.
-            No actualizan el servidor ni son visibles para otros usuarios.
+            La cancelación sí se registra en el servidor y requiere un motivo.
           </p>
           {Object.keys(operacionesPreview).length > 0 && (
             <button
@@ -1254,7 +1499,7 @@ const VistaKanban = () => {
         <div ref={scrollInnerRef} className="flex gap-6" style={{ width: 'max-content' }}>
 
           {/* Columna fija de Pendientes */}
-          <div className="bg-amber-50 rounded-lg p-2 flex-shrink-0" style={{ minWidth: '220px' }}>
+          <div className="w-full bg-amber-50 rounded-lg p-2 flex-shrink-0" style={{ width: '250px', flex: '0 0 250px' }}>
             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-amber-200">
               <FaClock className="h-5 w-5 text-amber-600" />
               <h3 className="font-semibold text-amber-800">Pendientes</h3>
@@ -1266,12 +1511,11 @@ const VistaKanban = () => {
               {ordenesPendientes.map((orden) => (
                 <div
                   key={`pend-${orden.id}`}
-                  onClick={() => openOrdenModal(orden)}
-                  className={`bg-white rounded shadow-sm border ${getUrgenciaColor(orden.fecha_entrega)} p-2 cursor-pointer hover:shadow-md transition-shadow text-sm`}
+                  className={`bg-white rounded shadow-sm border ${getUrgenciaColor(orden.fecha_entrega)} p-2 transition-shadow text-sm`}
                   style={{ lineHeight: '1.05' }}
                 >
                   <div className="flex justify-between items-start mb-1">
-                    <span className="font-semibold text-gray-900">#{orden.numero_orden}</span>
+                    <span className="font-semibold text-gray-900">{orden.numero_orden}</span>
                     {orden.fecha_entrega && (
                       <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                         getUrgenciaTexto(orden.fecha_entrega) === 'VENCIDA' ? 'bg-red-100 text-red-800' :
@@ -1374,25 +1618,17 @@ const VistaKanban = () => {
           const ordenesColumna = ordenes[columna.id] || [];
           const gruposEstado = [
             { id: 'en_cola', titulo: 'En cola', estilos: 'border-amber-200 bg-amber-50 text-amber-800' },
-            { id: 'en_proceso', titulo: 'En proceso', estilos: 'border-green-200 bg-green-50 text-green-800' },
-            { id: 'terminado', titulo: tituloEtapaTerminada(columna), estilos: 'border-gray-200 bg-gray-100 text-gray-700' },
+            { id: 'en_proceso', titulo: 'En proceso', estilos: 'border-indigo-200 bg-indigo-50 text-indigo-800' },
           ];
           const estadoDeOrden = (orden) => {
             const operacion = operacionesPreview[operacionPreviewKey(orden.id)];
-            return operacion?.etapaId === columna.id ? operacion.estado : 'en_cola';
+            if (String(operacion?.etapaId) !== String(columna.id)) return 'en_cola';
+            return operacion.estado === 'finalizado' ? 'en_cola' : operacion.estado || 'en_cola';
           };
           const renderTarjeta = (orden) => {
             const esEntregada = esEstadoTerminalEntrega(orden, columna.id);
             const operacion = operacionesPreview[operacionPreviewKey(orden.id)];
             const estadoOperacion = estadoDeOrden(orden);
-            const etapasOperativas = columnas.filter(
-              (item) => !['pendiente', 'liberado', 'entregado', 'cancelado'].includes(String(item.id).toLowerCase()),
-            );
-            const indiceEtapa = etapasOperativas.findIndex((item) => item.id === columna.id);
-            const etapasDisponibles = etapasOperativas.filter(
-              (item) => etapasOperativas.indexOf(item) > indiceEtapa
-                && !(operacion?.etapasCompletadas || []).includes(item.id),
-            );
             const tiempoActivo = (operacion?.tiempoAcumuladoMs || 0)
               + (estadoOperacion === 'en_curso' && operacion?.iniciadoEn
                 ? Math.max(0, relojPreview - Number(operacion.iniciadoEn))
@@ -1408,15 +1644,13 @@ const VistaKanban = () => {
                 key={orden.id}
                 draggable={!esEntregada}
                 onDragStart={!esEntregada ? (e) => handleDragStart(e, orden) : undefined}
-                onClick={!esEntregada ? () => openOrdenModal(orden) : undefined}
-                className={`bg-white rounded shadow-sm border ${getUrgenciaColor(orden.fecha_entrega)} p-2 ${esEntregada ? 'cursor-default' : 'cursor-pointer hover:shadow-md'} transition-shadow text-sm`}
-                style={{ lineHeight: '1.05' }}
+                className={`w-full min-w-0 rounded border bg-white ${getUrgenciaColor(orden.fecha_entrega)} p-1.5 ${esEntregada ? 'cursor-default' : 'hover:shadow-sm'} transition-shadow`}
               >
-                <div className="mb-1 flex items-start justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-900">#{orden.numero_orden}</span>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-bold text-gray-900">{orden.numero_orden}</span>
+                  <div className="flex items-center gap-1">
                     {orden.fecha_entrega && (
-                      <span className={`rounded-full px-2 py-1 text-xs font-medium ${
+                      <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${
                         getUrgenciaTexto(orden.fecha_entrega) === 'VENCIDA' ? 'bg-red-100 text-red-800' :
                         getUrgenciaTexto(orden.fecha_entrega) === 'HOY' ? 'bg-orange-100 text-orange-800' :
                         getUrgenciaTexto(orden.fecha_entrega) === 'MAÑANA' ? 'bg-yellow-100 text-yellow-800' :
@@ -1426,38 +1660,38 @@ const VistaKanban = () => {
                       </span>
                     )}
                   </div>
-                  {!esEntregada && (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); openOrdenModal(orden); }}
-                      className="text-xs text-gray-400 hover:text-gray-600"
-                    >
-                      <FaEye className="h-4 w-4" />
-                    </button>
-                  )}
                 </div>
-                <p className="mb-1 truncate text-sm font-medium text-gray-900">{orden.nombre_cliente}</p>
-                <p className="mb-2 line-clamp-2 text-xs text-gray-600">{orden.concepto}</p>
-                <div className="space-y-1 text-xs text-gray-500">
+                <p className="truncate text-xs font-semibold text-gray-800">{orden.nombre_cliente}</p>
+                {orden.concepto && (
+                  <p className="truncate text-[10px] text-gray-500">{orden.concepto}</p>
+                )}
+                <div className="mt-0.5 flex items-center gap-2 truncate text-[10px] text-gray-500">
                   {orden.responsable_actual && (
-                    <div className="flex items-center gap-1"><FaUser className="h-3 w-3" /><span>{orden.responsable_actual}</span></div>
+                    <span className="flex min-w-0 items-center gap-1 truncate">
+                      <FaUser className="h-2.5 w-2.5 flex-shrink-0" />
+                      <span className="truncate">{orden.responsable_actual}</span>
+                    </span>
                   )}
                   {orden.fecha_entrega && (
-                    <div className="flex items-center gap-1"><FaCalendarAlt className="h-3 w-3" /><span>{new Date(orden.fecha_entrega).toLocaleDateString()}</span></div>
+                    <span className="flex flex-shrink-0 items-center gap-1">
+                      <FaCalendarAlt className="h-2.5 w-2.5" />
+                      <span>{new Date(orden.fecha_entrega).toLocaleDateString()}</span>
+                    </span>
                   )}
                 </div>
 
-                <div className="mt-2 border-t border-gray-100 pt-2">
+                <div className="mt-1.5 border-t border-gray-100 pt-1.5">
                   {estadoOperacion === 'pausado' && (
-                    <div className="mb-2 rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
-                      <strong>En pausa</strong>
+                    <div className="mb-1 truncate rounded bg-amber-50 px-1.5 py-1 text-[10px] text-amber-900" title={operacion?.pausas?.[operacion.pausas.length - 1]?.motivo}>
+                      <strong>En pausa:</strong>{' '}
                       {operacion?.pausas?.length > 0 && (
-                        <p className="mt-1 break-words">{operacion.pausas[operacion.pausas.length - 1].motivo}</p>
+                        <span>{operacion.pausas[operacion.pausas.length - 1].motivo}</span>
                       )}
                     </div>
                   )}
                   {operacion?.historialPausas?.length > 0 && (
-                    <details className="mb-2 text-[10px] text-gray-600">
-                      <summary className="cursor-pointer">Historial de pausas ({operacion.historialPausas.length})</summary>
+                    <details className="mb-1 text-[9px] text-gray-600" onClick={(e) => e.stopPropagation()}>
+                      <summary className="cursor-pointer">Pausas anteriores ({operacion.historialPausas.length})</summary>
                       <ul className="mt-1 space-y-1">
                         {operacion.historialPausas.map((pausa, index) => (
                           <li key={`${pausa.fecha}-${index}`}>
@@ -1467,23 +1701,38 @@ const VistaKanban = () => {
                       </ul>
                     </details>
                   )}
+                  {operacion?.historialObservaciones?.length > 0 && (
+                    <details className="mb-1 text-[9px] text-gray-600" onClick={(e) => e.stopPropagation()}>
+                      <summary className="cursor-pointer">Observaciones ({operacion.historialObservaciones.length})</summary>
+                      <ul className="mt-1 space-y-1">
+                        {operacion.historialObservaciones.map((item, index) => (
+                          <li key={`${item.fecha}-${index}`}>
+                            <strong>{item.etapaOrigenTitulo} a {item.etapaDestinoTitulo}:</strong>{' '}
+                            {item.observacion}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                   {operacion?.etapasCompletadas?.length > 0 && (
-                    <p className="mb-2 text-[10px] leading-4 text-green-700">
-                      Etapas completadas: {operacion.etapasCompletadas
+                    <p className="mb-1 truncate text-[9px] text-green-700" title={operacion.etapasCompletadas
+                      .map((id) => columnas.find((item) => item.id === id)?.titulo || id)
+                      .join(' · ')}>
+                      Completadas: {operacion.etapasCompletadas
                         .map((id) => columnas.find((item) => item.id === id)?.titulo || id)
                         .join(' · ')}
                     </p>
                   )}
-                  <div className="mb-2 grid grid-cols-2 gap-2">
+                  <div className="mb-1 grid grid-cols-2 gap-1">
                     <button
                       onClick={(e) => { e.stopPropagation(); navigate(`/produccion/seguimiento/${orden.id}`); }}
-                      className="rounded bg-green-100 px-2 py-1 text-xs text-green-700 hover:bg-green-200"
+                      className="truncate rounded bg-green-50 px-1 py-1 text-[9px] text-green-700 hover:bg-green-100"
                     >
                       Ver trazabilidad
                     </button>
                     <button
                       onClick={(e) => { e.stopPropagation(); navigate(`/ordendeTrabajo/editar/${orden.id}?modo=lectura`); }}
-                      className="rounded bg-blue-100 px-2 py-1 text-xs text-blue-700 hover:bg-blue-200"
+                      className="truncate rounded bg-blue-50 px-1 py-1 text-[9px] text-blue-700 hover:bg-blue-100"
                     >
                       Ver orden de trabajo
                     </button>
@@ -1491,90 +1740,63 @@ const VistaKanban = () => {
 
                   {!esEntregada && estadoOperacion !== 'finalizado' && (
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-gray-600">
-                        <span>{estadoOperacion === 'pausado' ? 'Tiempo activo' : 'Tiempo trabajado'}: {tiempoFormateado}</span>
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-gray-600">
+                        <span className="font-medium">
+                          {estadoOperacion === 'pausado' ? 'Pausado' : estadoOperacion === 'en_curso' ? 'En proceso' : 'En cola'}
+                        </span>
+                        {estadoOperacion !== 'en_cola' && <span>{tiempoFormateado}</span>}
                       </div>
                       {estadoOperacion === 'en_curso' ? (
-                        <>
+                        <div className="grid grid-cols-2 gap-1">
                           <button
-                            onClick={(e) => { e.stopPropagation(); finalizarProcesoPreview(orden, columna.id); }}
-                            className="w-full rounded bg-blue-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                            onClick={(e) => { e.stopPropagation(); abrirConfirmacionFinalizacion(orden, columna); }}
+                            className="rounded bg-blue-600 px-1.5 py-1 text-[10px] font-semibold text-white hover:bg-blue-700"
                           >
-                                Finalizar proceso
+                            Finalizar
                           </button>
                           <button
                             onClick={(e) => { e.stopPropagation(); abrirPausaProcesoPreview(orden, columna); }}
-                            className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                            className="rounded border border-amber-300 bg-amber-50 px-1.5 py-1 text-[10px] font-semibold text-amber-800 hover:bg-amber-100"
                           >
-                            Pausar proceso
+                            Pausar
                           </button>
-                        </>
+                        </div>
                       ) : estadoOperacion === 'pausado' ? (
-                        <>
+                        <div className="grid grid-cols-2 gap-1">
                           <button
-                            onClick={(e) => { e.stopPropagation(); reanudarProcesoPreview(orden, columna.id); }}
-                            className="w-full rounded bg-green-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-green-700"
+                            onClick={(e) => { e.stopPropagation(); abrirConfirmacionInicio(orden, columna, true); }}
+                            className="rounded bg-green-600 px-1.5 py-1 text-[10px] font-semibold text-white hover:bg-green-700"
                           >
-                            Reanudar proceso
+                            Reanudar
                           </button>
                           <button
-                            onClick={(e) => { e.stopPropagation(); finalizarProcesoPreview(orden, columna.id); }}
-                            className="w-full rounded bg-blue-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                            onClick={(e) => { e.stopPropagation(); abrirConfirmacionFinalizacion(orden, columna); }}
+                            className="rounded bg-blue-600 px-1.5 py-1 text-[10px] font-semibold text-white hover:bg-blue-700"
                           >
-                            Finalizar proceso
+                            Finalizar
                           </button>
-                        </>
+                        </div>
                       ) : (
                         <button
-                          onClick={(e) => { e.stopPropagation(); iniciarProcesoPreview(orden, columna.id); }}
-                          className="w-full rounded bg-green-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-green-700"
+                          onClick={(e) => { e.stopPropagation(); abrirConfirmacionInicio(orden, columna); }}
+                          className="w-full rounded bg-green-600 px-1.5 py-1 text-[10px] font-semibold text-white hover:bg-green-700"
                         >
-                          Iniciar proceso
+                          Iniciar
                         </button>
                       )}
                     </div>
                   )}
-                  {!esEntregada && estadoOperacion === 'finalizado' && etapasDisponibles.length > 0 && (() => {
-                    const selectorKey = `siguiente:${orden.id}:${columna.id}`;
-                    const selectorAbierto = selectorProcesoAbierto === selectorKey;
-                    return (
-                      <div className="relative">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (!selectorAbierto) {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              setDropdownCoords({ top: rect.bottom + 4, left: rect.left, width: rect.width });
-                            }
-                            setSelectorProcesoAbierto(selectorAbierto ? null : selectorKey);
-                          }}
-                          className="w-full rounded bg-green-700 px-2 py-1.5 text-xs font-semibold text-white hover:bg-green-800"
-                        >
-                          Iniciar proceso <span className="ml-1">{selectorAbierto ? '▲' : '▼'}</span>
-                        </button>
-                        {selectorAbierto && (
-                          <div
-                            className="fixed z-[9999] rounded border border-gray-200 bg-white py-1 shadow-lg"
-                            style={{ top: dropdownCoords.top, left: dropdownCoords.left, minWidth: dropdownCoords.width }}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {etapasDisponibles.map((etapa) => (
-                              <button
-                                key={etapa.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  iniciarSiguienteProcesoPreview(orden, etapa);
-                                }}
-                                className="w-full px-3 py-1.5 text-left text-xs text-gray-700 hover:bg-green-50 hover:text-green-800"
-                              >
-                                {etapa.titulo}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
+                  {!esEntregada && String(columna.id).toLowerCase() !== 'cancelado' && (
+                    <button
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        abrirCancelacionProduccion(orden, columna);
+                      }}
+                      className="mt-1 w-full rounded border border-red-200 px-1.5 py-1 text-[10px] font-medium text-red-700 hover:bg-red-50"
+                    >
+                      Cancelar orden
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -1584,14 +1806,14 @@ const VistaKanban = () => {
             <div
               key={columna.id}
               className={`bg-${columna.color}-50 rounded-lg p-2 flex-shrink-0`}
-              style={{ minWidth: '220px' }}
+              style={{ width: '250px', flex: '0 0 250px' }}
               onDragOver={handleDragOver}
               onDrop={(e) => handleDrop(e, columna.id)}
             >
               {/* Header de la columna */}
               <div className={`flex items-center gap-2 mb-3 pb-2 border-b border-${columna.color}-200`}>
                 <IconoColumna className={`h-5 w-5 text-${columna.color}-600`} />
-                <h3 className={`font-semibold text-${columna.color}-800`}>
+                <h3 className={`text-base font-bold text-${columna.color}-800`}>
                   {columna.titulo}
                 </h3>
                 <span className={`ml-auto px-2 py-1 text-xs font-medium bg-${columna.color}-200 text-${columna.color}-800 rounded-full`}>
@@ -1604,20 +1826,44 @@ const VistaKanban = () => {
                   const ordenesGrupo = ordenesColumna.filter((orden) => {
                     const estado = estadoDeOrden(orden);
                     return grupo.id === 'en_cola'
-                      ? !['en_curso', 'pausado', 'finalizado'].includes(estado)
-                      : grupo.id === 'en_proceso'
-                        ? ['en_curso', 'pausado'].includes(estado)
-                        : estado === 'finalizado';
+                      ? !['en_curso', 'pausado'].includes(estado)
+                      : ['en_curso', 'pausado'].includes(estado);
                   });
+                  const esEnProceso = grupo.id === 'en_proceso';
+                  const claveGrupo = `${columna.id}-${grupo.id}`;
+                  const colapsado = Boolean(gruposColapsados[claveGrupo]);
                   return (
                     <section key={grupo.id} className={`rounded-md border ${grupo.estilos}`}>
-                      <div className="flex items-center justify-between border-b border-inherit px-2 py-1.5">
-                        <h4 className="text-[11px] font-bold">{grupo.titulo}</h4>
-                        <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold">
+                      <div className={`flex items-center justify-between border-b px-2 ${
+                        esEnProceso
+                          ? 'border-indigo-700 bg-indigo-700 py-2 text-white'
+                          : 'border-inherit py-1.5'
+                      }`}>
+                        <button
+                          type="button"
+                          aria-expanded={!colapsado}
+                          aria-controls={`kanban-${claveGrupo}`}
+                          onClick={() => setGruposColapsados((prev) => ({
+                            ...prev,
+                            [claveGrupo]: !prev[claveGrupo],
+                          }))}
+                          className={`flex items-center gap-1.5 text-left font-bold ${
+                            esEnProceso ? 'text-sm tracking-wide' : 'text-xs'
+                          }`}
+                        >
+                          {colapsado
+                            ? <FaChevronRight className="h-2.5 w-2.5 flex-shrink-0" />
+                            : <FaChevronDown className="h-2.5 w-2.5 flex-shrink-0" />}
+                          {esEnProceso && <FaPlay className="h-3 w-3" />}
+                          {grupo.titulo}
+                        </button>
+                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                          esEnProceso ? 'bg-white text-indigo-800' : 'bg-white/80'
+                        }`}>
                           {ordenesGrupo.length}
                         </span>
                       </div>
-                      <div className="space-y-2 p-1.5">
+                      <div id={`kanban-${claveGrupo}`} hidden={colapsado} className="space-y-2 p-1.5">
                         {ordenesGrupo.map(renderTarjeta)}
                         {ordenesGrupo.length === 0 && (
                           <p className="py-2 text-center text-[10px] text-gray-400">Sin órdenes</p>
@@ -1630,6 +1876,96 @@ const VistaKanban = () => {
             </div>
           );
         })}
+        {(ordenes.__finalizadas || []).length > 0 && (
+          <div className="w-full flex-shrink-0 rounded-lg bg-emerald-50 p-2" style={{ width: '250px', flex: '0 0 250px' }}>
+            <div className="mb-3 flex items-center gap-2 border-b border-emerald-200 pb-2">
+              <FaCheckCircle className="h-5 w-5 text-emerald-600" />
+              <h3 className="font-bold text-emerald-800">Órdenes finalizadas</h3>
+              <span className="ml-auto rounded-full bg-emerald-200 px-2 py-1 text-xs font-medium text-emerald-800">
+                {ordenes.__finalizadas.length}
+              </span>
+            </div>
+            <div className="space-y-2">
+              {ordenes.__finalizadas.map((orden) => {
+                const operacion = operacionesPreview[operacionPreviewKey(orden.id)];
+                const completadas = (operacion?.etapasCompletadas || [])
+                  .map((id) => columnas.find((etapa) => String(etapa.id) === String(id))?.titulo || id)
+                  .join(' · ');
+                return (
+                  <div key={orden.id} className="rounded border border-emerald-200 bg-white p-1.5">
+                    <p className="text-xs font-bold text-gray-900">{orden.numero_orden}</p>
+                    <p className="truncate text-xs font-medium text-gray-800">{orden.nombre_cliente}</p>
+                    {completadas && <p className="mt-1 text-[10px] text-emerald-700">{completadas}</p>}
+                    {operacion?.historialObservaciones?.length > 0 && (
+                      <details className="mt-1 text-[9px] text-gray-600">
+                        <summary className="cursor-pointer">Observaciones ({operacion.historialObservaciones.length})</summary>
+                        <ul className="mt-1 space-y-1">
+                          {operacion.historialObservaciones.map((item, index) => (
+                            <li key={`${item.fecha}-${index}`}>
+                              <strong>{item.etapaOrigenTitulo} a {item.etapaDestinoTitulo}:</strong> {item.observacion}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                    <div className="mt-1 flex justify-between gap-1 border-t border-gray-100 pt-1 text-[9px]">
+                      <button
+                        onClick={() => navigate(`/produccion/seguimiento/${orden.id}`)}
+                        className="text-green-700 hover:underline"
+                      >
+                        Ver trazabilidad
+                      </button>
+                      <button
+                        onClick={() => navigate(`/ordendeTrabajo/editar/${orden.id}?modo=lectura`)}
+                        className="text-blue-700 hover:underline"
+                      >
+                        Ver orden de trabajo
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {(ordenes.__canceladas || []).length > 0 && (
+          <div className="w-full flex-shrink-0 rounded-lg bg-red-50 p-2" style={{ width: '250px', flex: '0 0 250px' }}>
+            <div className="mb-3 flex items-center gap-2 border-b border-red-200 pb-2">
+              <FaTimes className="h-4 w-4 text-red-600" />
+              <h3 className="font-bold text-red-800">Órdenes canceladas</h3>
+              <span className="ml-auto rounded-full bg-red-200 px-2 py-1 text-xs font-medium text-red-800">
+                {ordenes.__canceladas.length}
+              </span>
+            </div>
+            <div className="space-y-2">
+              {ordenes.__canceladas.map((orden) => {
+                const operacion = operacionesPreview[operacionPreviewKey(orden.id)];
+                const motivo = operacion?.motivoCancelacion || orden.motivo_cancelacion;
+                return (
+                  <div key={orden.id} className="rounded border border-red-200 bg-white p-1.5">
+                    <p className="text-xs font-bold text-gray-900">{orden.numero_orden}</p>
+                    <p className="truncate text-xs font-medium text-gray-800">{orden.nombre_cliente}</p>
+                    <p className="mt-1 line-clamp-2 text-[10px] text-red-700">{motivo || 'Sin motivo registrado'}</p>
+                    <div className="mt-1 flex justify-between gap-1 border-t border-gray-100 pt-1 text-[9px]">
+                      <button
+                        onClick={() => navigate(`/produccion/seguimiento/${orden.id}`)}
+                        className="text-green-700 hover:underline"
+                      >
+                        Ver trazabilidad
+                      </button>
+                      <button
+                        onClick={() => navigate(`/ordendeTrabajo/editar/${orden.id}?modo=lectura`)}
+                        className="text-blue-700 hover:underline"
+                      >
+                        Ver orden de trabajo
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         </div>{/* fin scrollInnerRef */}
         </div>{/* fin scrollBoardRef */}
       </div>
@@ -1665,12 +2001,34 @@ const VistaKanban = () => {
         onConfirmar={handleConfirmarProceso}
         onCancelar={() => setConfirmacionProceso(null)}
       />
+      <ModalConfirmacionInicioProceso
+        datos={confirmacionInicioProceso}
+        onConfirmar={confirmarInicioProceso}
+        onCancelar={() => setConfirmacionInicioProceso(null)}
+      />
+      <ModalFinalizacionProceso
+        datos={confirmacionFinalizacion}
+        etapaDestinoId={etapaDestinoFinalizacion}
+        setEtapaDestinoId={setEtapaDestinoFinalizacion}
+        observacion={observacionFinalizacion}
+        setObservacion={setObservacionFinalizacion}
+        onConfirmar={confirmarFinalizacionProceso}
+        onCancelar={() => setConfirmacionFinalizacion(null)}
+      />
       <ModalPausaProceso
         datos={pausaProceso}
         motivo={motivoPausa}
         setMotivo={setMotivoPausa}
         onConfirmar={pausarProcesoPreview}
         onCancelar={() => setPausaProceso(null)}
+      />
+      <ModalCancelarProduccion
+        datos={cancelacionProduccion}
+        motivo={motivoCancelacionProduccion}
+        setMotivo={setMotivoCancelacionProduccion}
+        guardando={guardandoCancelacion}
+        onConfirmar={confirmarCancelacionProduccion}
+        onCancelar={() => setCancelacionProduccion(null)}
       />
     </div>
   );
