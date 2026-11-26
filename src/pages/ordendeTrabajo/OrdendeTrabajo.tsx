@@ -5,11 +5,53 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from 'react-toastify';
 import Logo from "../../components/Logo";
 import SelectorPrensa from '../../components/SelectorPrensa';
-import FormularioOrdenOffset from '../../components/FormularioOrdenOffset';
+import FormularioOrdenOffset, {
+  calcularMaterialAdicionalOffset,
+  crearMaterialAdicionalOffset,
+} from '../../components/FormularioOrdenOffset';
+import type { MaterialAdicionalOffset } from '../../components/FormularioOrdenOffset';
 import FormularioOrdenDigital from '../../components/FormularioOrdenDigital';
 import type { InfoTecnicaProducto } from '../../components/FormularioOrdenDigital';
 import "../../styles/ordenTrabajo/OrdenTrabajo.css";
 import { usePermisos } from '../../hooks/usePermisos';
+
+const normalizarMaterialesAdicionalesOffset = (valor: unknown): MaterialAdicionalOffset[] => {
+  const parsed: unknown = typeof valor === 'string' ? JSON.parse(valor) : valor;
+  if (parsed == null) return [];
+  if (!Array.isArray(parsed)) {
+    throw new Error('Los materiales adicionales de Offset tienen un formato inválido.');
+  }
+
+  return parsed.map((item: unknown, index: number) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(`El material adicional ${index + 1} tiene un formato inválido.`);
+    }
+
+    const values = item as Record<string, unknown>;
+    const defaults = crearMaterialAdicionalOffset();
+    const asString = (value: unknown) => value == null ? '' : String(value);
+
+    return {
+      ...defaults,
+      id: typeof values.id === 'string' && values.id ? values.id : defaults.id,
+      material: asString(values.material),
+      tamano_pliego: asString(values.tamano_pliego),
+      cantidad_pliegos_compra: asString(values.cantidad_pliegos_compra),
+      exceso: asString(values.exceso),
+      total_pliegos: asString(values.total_pliegos),
+      guillotina_tamano_corte: asString(values.guillotina_tamano_corte),
+      cabida_corte: asString(values.cabida_corte),
+      formatos_a_imprimir: asString(values.formatos_a_imprimir),
+      cabida_imp_formato: asString(values.cabida_imp_formato),
+      total_impresion: asString(values.total_impresion),
+    };
+  });
+};
+
+const construirMaterialesAdicionalesPayload = (
+  materiales: MaterialAdicionalOffset[],
+  cantidad: string,
+) => materiales.map((material) => calcularMaterialAdicionalOffset(material, cantidad));
 
 // Tipos para los datos de la orden
 interface OrdenData {
@@ -575,9 +617,9 @@ const OrdendeTrabajoEditar: React.FC = () => {
   
      // Nuevos estados para la información de trabajo
    const [material, setMaterial] = useState<string>('');
+  const [materialesAdicionales, setMaterialesAdicionales] = useState<MaterialAdicionalOffset[]>([]);
   const [materialEspesor, setMaterialEspesor] = useState<string>('');
    const [corteMaterial, setCorteMaterial] = useState<string>('');
-   const [cabidaProducto, setCabidaProducto] = useState<string>('');
    const [cantidadPliegosCompra, setCantidadPliegosCompra] = useState<string>('');
    const [exceso, setExceso] = useState<string>('');
    const [totalPliegos, setTotalPliegos] = useState<string>('');
@@ -725,17 +767,16 @@ const OrdendeTrabajoEditar: React.FC = () => {
     }));
   };
 
-  // Función para calcular el total de pliegos
-  // Calcula cantidad de pliegos = ceil(cantidad / cabidaProducto)
+  // Calcula cantidad de pliegos = ceil(cantidad / cabida de corte)
   useEffect(() => {
     const cant = parseFloat(String(cantidad).replace(/[^0-9.,]/g, '').replace(',', '.')) || 0;
-    const cabida = parseFloat(cabidaProducto.replace(',', '.')) || 0;
+    const cabida = parseFloat(cabidaCorte.replace(',', '.')) || 0;
     if (cant > 0 && cabida > 0) {
       setCantidadPliegosCompra(Math.ceil(cant / cabida).toString());
     } else {
       setCantidadPliegosCompra('');
     }
-  }, [cantidad, cabidaProducto]);
+  }, [cantidad, cabidaCorte]);
 
   // Calcula pliegos a cortar = cantidad de pliegos + exceso
   useEffect(() => {
@@ -866,9 +907,9 @@ const OrdendeTrabajoEditar: React.FC = () => {
         trazabilidad_proceso: construirTrazabilidadParaPayload(),
       } : {
         material, codigo_producto, espesor_material: materialEspesor,
+        materiales_adicionales: construirMaterialesAdicionalesPayload(materialesAdicionales, cantidad),
         corte_material: corteMaterial,
         tamano_pliego: tamanoPliego,
-        cabida_producto: cabidaProducto,
         cantidad_pliegos_compra: cantidadPliegosCompra,
         exceso, total_pliegos: totalPliegos,
         guillotina_tamano_corte: guillotinaTamanoCorte,
@@ -1028,6 +1069,8 @@ const OrdendeTrabajoEditar: React.FC = () => {
       (location.state as any)?.pedidoFechaEntrega
     );
 
+    if (!ordenId) setMaterialesAdicionales([]);
+
     // Si estamos en /ordendeTrabajo/crear (sin cotizacionId ni ordenId), limpiar todos los estados
     // salvo cuando viene desde un pedido ya guardado, en cuyo caso necesitamos conservar el cliente del pedido.
     if (!cotizacionId && !ordenId && !tieneContextoPedido) {
@@ -1098,8 +1141,8 @@ const OrdendeTrabajoEditar: React.FC = () => {
       setMostrarTotalMetrosDigital(true);
       setTrazabilidadProceso(crearTrazabilidadProcesoVacia());
       setMaterial('');
+      setMaterialesAdicionales([]);
       setCorteMaterial('');
-      setCabidaProducto('');
       setCantidadPliegosCompra('');
       setExceso('');
       setTotalPliegos('');
@@ -1386,6 +1429,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       if (ordenData.tipo_orden === 'offset' || !ordenData.tipo_orden) {
         // Material, impresion, observaciones para offset
         setMaterial(ordenData.detalle?.material || '');
+        setMaterialesAdicionales(normalizarMaterialesAdicionalesOffset(ordenData.detalle?.materiales_adicionales));
         setMaterialEspesor(ordenData.detalle?.espesor_material || ordenData.detalle?.espesor || '');
         setImpresion(ordenData.detalle?.impresion || '');
         setObservaciones(ordenData.detalle?.observaciones || '');
@@ -1408,7 +1452,6 @@ const OrdendeTrabajoEditar: React.FC = () => {
         setCantidadPliegosCompra(ordenData.detalle?.cantidad_pliegos_compra || '');
         setExceso(ordenData.detalle?.exceso || '');
         setTotalPliegos(ordenData.detalle?.total_pliegos || '');
-        setCabidaProducto(ordenData.detalle?.cabida_producto || '');
         setCabidaCorte(ordenData.detalle?.guillotina_cabida_corte || ordenData.detalle?.cabida_corte || '');
         setFormatosAImprimir(ordenData.detalle?.prensas_pliegos_imprimir || ordenData.detalle?.formatos_a_imprimir || '');
         setCabidaImpFormato(ordenData.detalle?.prensas_cabida_impresion || ordenData.detalle?.cabida_imp_formato || '');
@@ -1423,6 +1466,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       
       // Sincronizar campos específicos para órdenes digitales
       if (ordenData.tipo_orden === 'digital') {
+        setMaterialesAdicionales([]);
         console.log('🔧 Sincronizando campos digitales del detalle:', ordenData.detalle);
         console.log('🔍 productos_digital RAW:', ordenData.detalle?.productos_digital);
         console.log('🔍 tipo de productos_digital:', typeof ordenData.detalle?.productos_digital);
@@ -2028,11 +2072,11 @@ const pedidoTieneFechasPreCargadas = Boolean(
       } : {
         // Datos específicos de offset
         material: material,
+        materiales_adicionales: construirMaterialesAdicionalesPayload(materialesAdicionales, cantidad),
         codigo_producto: codigo_producto,
         espesor_material: materialEspesor,
         corte_material: corteMaterial,
         tamano_pliego: tamanoPliego,
-        cabida_producto: cabidaProducto,
         cantidad_pliegos_compra: cantidadPliegosCompra,
         exceso: exceso,
         total_pliegos: totalPliegos,
@@ -2207,6 +2251,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
           } : {
             // Datos específicos de offset
             material: material,
+            materiales_adicionales: construirMaterialesAdicionalesPayload(materialesAdicionales, cantidad),
             codigo_producto: codigo_producto,
             espesor_material: materialEspesor,
             corte_material: corteMaterial,
@@ -2215,7 +2260,6 @@ const pedidoTieneFechasPreCargadas = Boolean(
             exceso: exceso,
             total_pliegos: totalPliegos,
             guillotina_tamano_corte: guillotinaTamanoCorte,
-            cabida_producto: cabidaProducto,
             cabida_corte: cabidaCorte,
             formatos_a_imprimir: formatosAImprimir,
             cabida_imp_formato: cabidaImpFormato,
@@ -2376,6 +2420,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
         } : {
           // Detalle offset
           material: material,
+          materiales_adicionales: construirMaterialesAdicionalesPayload(materialesAdicionales, cantidad),
           codigo_producto: codigo_producto,
           corte_material: corteMaterial,
           tamano_pliego: tamanoPliego,
@@ -2383,7 +2428,6 @@ const pedidoTieneFechasPreCargadas = Boolean(
           exceso: exceso,
           total_pliegos: totalPliegos,
           guillotina_tamano_corte: guillotinaTamanoCorte,
-          cabida_producto: cabidaProducto,
           cabida_corte: cabidaCorte,
           formatos_a_imprimir: formatosAImprimir,
           cabida_imp_formato: cabidaImpFormato,
@@ -2739,6 +2783,8 @@ const pedidoTieneFechasPreCargadas = Boolean(
           ) : (
             <FormularioOrdenOffset
               cantidad={cantidad}
+              materialesAdicionales={materialesAdicionales}
+              setMaterialesAdicionales={setMaterialesAdicionales}
               setCantidad={setCantidad}
               concepto={concepto}
               setConcepto={setConcepto}
@@ -2754,21 +2800,22 @@ const pedidoTieneFechasPreCargadas = Boolean(
               setCorteMaterial={setCorteMaterial}
               tamanoPliego={tamanoPliego}
               setTamanoPliego={setTamanoPliego}
-              cabidaProducto={cabidaProducto}
-              setCabidaProducto={setCabidaProducto}
               cantidadPliegosCompra={cantidadPliegosCompra}
               setCantidadPliegosCompra={setCantidadPliegosCompra}
               exceso={exceso}
               setExceso={setExceso}
               totalPliegos={totalPliegos}
+              setTotalPliegos={setTotalPliegos}
               cabidaCorte={cabidaCorte}
               setCabidaCorte={setCabidaCorte}
               guillotinaTamanoCorte={guillotinaTamanoCorte}
               setGuillotinaTamanoCorte={setGuillotinaTamanoCorte}
               formatosAImprimir={formatosAImprimir}
+              setFormatosAImprimir={setFormatosAImprimir}
               cabidaImpFormato={cabidaImpFormato}
               setCabidaImpFormato={setCabidaImpFormato}
               totalImpresion={totalImpresion}
+              setTotalImpresion={setTotalImpresion}
               impresion={impresion}
               setImpresion={setImpresion}
               instruccionesImpresion={instruccionesImpresion}

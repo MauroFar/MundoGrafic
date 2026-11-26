@@ -14,6 +14,87 @@ const ESTILO_OFFSET_DEFAULT: EstiloSeccionOffset = {
   color: '#111827',
 };
 
+export interface MaterialAdicionalOffset {
+  id: string;
+  material: string;
+  tamano_pliego: string;
+  cantidad_pliegos_compra: string;
+  exceso: string;
+  total_pliegos: string;
+  guillotina_tamano_corte: string;
+  cabida_corte: string;
+  formatos_a_imprimir: string;
+  cabida_imp_formato: string;
+  total_impresion: string;
+}
+
+const crearIdMaterialAdicionalOffset = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    bytes.forEach((_, index) => {
+      bytes[index] = Math.floor(Math.random() * 256);
+    });
+  }
+
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'));
+  return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`;
+};
+
+export const crearMaterialAdicionalOffset = (): MaterialAdicionalOffset => ({
+  id: crearIdMaterialAdicionalOffset(),
+  material: '',
+  tamano_pliego: '',
+  cantidad_pliegos_compra: '',
+  exceso: '',
+  total_pliegos: '',
+  guillotina_tamano_corte: '',
+  cabida_corte: '',
+  formatos_a_imprimir: '',
+  cabida_imp_formato: '',
+  total_impresion: '',
+});
+
+export const calcularMaterialAdicionalOffset = (
+  material: MaterialAdicionalOffset,
+  cantidad: string,
+): MaterialAdicionalOffset => {
+  const cantidadNumerica = parseFloat(String(cantidad).replace(/[^0-9.,]/g, '').replace(',', '.')) || 0;
+  const cabidaCorte = parseInt(material.cabida_corte, 10) || 0;
+  const cantidadPliegosCalculada = cantidadNumerica > 0 && cabidaCorte > 0
+    ? Math.ceil(cantidadNumerica / cabidaCorte)
+    : 0;
+  const cantidadPliegos = material.cantidad_pliegos_compra || (cantidadPliegosCalculada ? String(cantidadPliegosCalculada) : '');
+  const exceso = parseInt(material.exceso, 10) || 0;
+  const cantidadPliegosNumero = parseInt(cantidadPliegos, 10) || 0;
+  const totalPliegosCalculado = cantidadPliegosNumero > 0 || exceso > 0 ? cantidadPliegosNumero + exceso : 0;
+  const totalPliegos = material.total_pliegos || (totalPliegosCalculado ? String(totalPliegosCalculado) : '');
+  const totalPliegosNumero = parseInt(totalPliegos, 10) || 0;
+  const formatosImprimirCalculados = totalPliegosNumero > 0 && cabidaCorte > 0 ? totalPliegosNumero * cabidaCorte : 0;
+  const formatosImprimir = material.formatos_a_imprimir || (formatosImprimirCalculados ? String(formatosImprimirCalculados) : '');
+  const cabidaImpresion = parseInt(material.cabida_imp_formato, 10) || 0;
+  const formatosImprimirNumero = parseInt(formatosImprimir, 10) || 0;
+  const totalImpresionCalculado = formatosImprimirNumero > 0 && cabidaImpresion > 0
+    ? formatosImprimirNumero * cabidaImpresion
+    : 0;
+  const totalImpresion = material.total_impresion || (totalImpresionCalculado ? String(totalImpresionCalculado) : '');
+
+  return {
+    ...material,
+    cantidad_pliegos_compra: cantidadPliegos,
+    total_pliegos: totalPliegos,
+    formatos_a_imprimir: formatosImprimir,
+    total_impresion: totalImpresion,
+  };
+};
+
 const OFFSET_COLORS = [
   { color: '#111827', label: 'Negro' },
   { color: '#1d4ed8', label: 'Azul' },
@@ -87,8 +168,10 @@ const FormatoToolbarSeccion: React.FC<{
 );
 
 interface FormularioOrdenOffsetProps {
-  // Información del trabajo
   cantidad: string;
+  materialesAdicionales: MaterialAdicionalOffset[];
+  setMaterialesAdicionales: React.Dispatch<React.SetStateAction<MaterialAdicionalOffset[]>>;
+  // Información del trabajo
   setCantidad: (value: string) => void;
   concepto: string;
   setConcepto: (value: string) => void;
@@ -108,13 +191,12 @@ interface FormularioOrdenOffsetProps {
   setTamanoPliego: (value: string) => void;
 
   // Cantidad de Pliegos
-  cabidaProducto: string;
-  setCabidaProducto: (value: string) => void;
   cantidadPliegosCompra: string;
   setCantidadPliegosCompra: (value: string) => void;
   exceso: string;
   setExceso: (value: string) => void;
   totalPliegos: string;
+  setTotalPliegos: (value: string) => void;
 
   // Guillotina
   cabidaCorte: string;
@@ -122,9 +204,11 @@ interface FormularioOrdenOffsetProps {
   guillotinaTamanoCorte: string;
   setGuillotinaTamanoCorte: (value: string) => void;
   formatosAImprimir: string;
+  setFormatosAImprimir: (value: string) => void;
   cabidaImpFormato: string;
   setCabidaImpFormato: (value: string) => void;
   totalImpresion: string;
+  setTotalImpresion: (value: string) => void;
 
   // Impresión y Acabados
   impresion: string;
@@ -157,7 +241,8 @@ const RichTextOffsetField: React.FC<{
   rows?: number;
   isTextarea?: boolean;
   inputClassName?: string;
-}> = ({ label, fieldKey, value, onChange, onFocus, placeholder, rows, isTextarea = false, inputClassName }) => {
+  inputWidth?: number;
+}> = ({ label, fieldKey, value, onChange, onFocus, placeholder, rows, isTextarea = false, inputClassName, inputWidth }) => {
   const editorRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
@@ -169,7 +254,9 @@ const RichTextOffsetField: React.FC<{
   }, [value]);
 
   return (
-    <div>
+    <div
+      style={inputWidth ? { width: inputWidth, minWidth: inputWidth, flex: '0 0 auto' } : undefined}
+    >
       <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
       <div
         ref={editorRef}
@@ -183,6 +270,7 @@ const RichTextOffsetField: React.FC<{
         style={{
           color: '#111827',
           whiteSpace: isTextarea ? 'pre-wrap' : 'normal',
+          ...(inputWidth ? { width: inputWidth, minWidth: inputWidth, flexShrink: 0 } : {}),
         }}
         onFocus={onFocus}
         onInput={(e) => onChange(e.currentTarget.innerHTML)}
@@ -194,8 +282,137 @@ const RichTextOffsetField: React.FC<{
   );
 };
 
+const MaterialAdicionalOffsetCard: React.FC<{
+  material: MaterialAdicionalOffset;
+  cantidad: string;
+  numero: number;
+  onChange: (material: MaterialAdicionalOffset) => void;
+  onRemove: () => void;
+}> = ({ material, cantidad, numero, onChange, onRemove }) => {
+  const materialCalculado = calcularMaterialAdicionalOffset(material, cantidad);
+  const cantidadAnterior = React.useRef(cantidad);
+
+  React.useEffect(() => {
+    if (cantidadAnterior.current === cantidad) return;
+    cantidadAnterior.current = cantidad;
+    onChange({
+      ...material,
+      cantidad_pliegos_compra: '',
+      total_pliegos: '',
+      formatos_a_imprimir: '',
+      total_impresion: '',
+    });
+  }, [cantidad, material, onChange]);
+
+  const cambiarCampo = (campo: keyof MaterialAdicionalOffset, valor: string) => {
+    const actualizado = { ...material, [campo]: valor };
+    if (campo === 'cabida_corte') {
+      actualizado.cantidad_pliegos_compra = '';
+      actualizado.total_pliegos = '';
+      actualizado.formatos_a_imprimir = '';
+      actualizado.total_impresion = '';
+    } else if (campo === 'cantidad_pliegos_compra') {
+      actualizado.total_pliegos = '';
+      actualizado.formatos_a_imprimir = '';
+      actualizado.total_impresion = '';
+    } else if (campo === 'exceso') {
+      actualizado.total_pliegos = '';
+      actualizado.formatos_a_imprimir = '';
+      actualizado.total_impresion = '';
+    } else if (campo === 'total_pliegos') {
+      actualizado.formatos_a_imprimir = '';
+      actualizado.total_impresion = '';
+    } else if (campo === 'formatos_a_imprimir') {
+      actualizado.total_impresion = '';
+    } else if (campo === 'cabida_imp_formato') {
+      actualizado.total_impresion = '';
+    }
+    onChange(actualizado);
+  };
+
+  return (
+    <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+    <div className="mb-3 flex items-center justify-between gap-3 border-b border-gray-200 pb-2">
+      <h4 className="font-semibold text-gray-800">Material adicional {numero}</h4>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="rounded border border-red-300 px-3 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
+      >
+        Eliminar
+      </button>
+    </div>
+
+    <div className="flex flex-wrap items-start gap-4">
+      <div className="flex w-full flex-col gap-2 md:w-[38%]">
+        <p className="border-b border-gray-100 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Material</p>
+        <label className="block text-sm font-medium text-gray-700">Material</label>
+        <textarea
+          className="min-h-[32px] w-full resize-none rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-green-500"
+          placeholder="Escribir material..."
+          value={material.material}
+          onChange={(event) => cambiarCampo('material', event.target.value)}
+        />
+      </div>
+
+      <div className="flex w-full flex-col gap-2 md:w-[27%]">
+        <p className="border-b border-gray-100 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Guillotina</p>
+        <div className="flex flex-wrap gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Tamaño Pliego</label>
+            <input type="text" className="w-20 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-green-500" placeholder="65x90" value={material.tamano_pliego} onChange={(event) => cambiarCampo('tamano_pliego', event.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Cantidad de Pliegos</label>
+            <input type="text" inputMode="numeric" className="w-16 rounded border border-gray-300 px-2 py-1 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="0" value={materialCalculado.cantidad_pliegos_compra} onChange={(event) => cambiarCampo('cantidad_pliegos_compra', event.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Exceso</label>
+            <input type="text" className="w-16 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-green-500" placeholder="0" value={material.exceso} onChange={(event) => cambiarCampo('exceso', event.target.value)} />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Pliegos a Cortar</label>
+            <input type="text" inputMode="numeric" className="w-16 rounded border border-gray-300 px-2 py-1 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="0" value={materialCalculado.total_pliegos} onChange={(event) => cambiarCampo('total_pliegos', event.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Tamaño de Corte</label>
+            <input type="text" className="w-20 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="65x90" value={material.guillotina_tamano_corte} onChange={(event) => cambiarCampo('guillotina_tamano_corte', event.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Cabida Corte</label>
+            <input type="number" className="w-16 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="0" value={material.cabida_corte} onChange={(event) => cambiarCampo('cabida_corte', event.target.value)} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="border-b border-gray-100 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Prensas</p>
+        <div className="flex flex-wrap gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Formatos a Imprimir</label>
+            <input type="text" inputMode="numeric" className="w-20 rounded border border-gray-300 px-2 py-1 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="0" value={materialCalculado.formatos_a_imprimir} onChange={(event) => cambiarCampo('formatos_a_imprimir', event.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Cabida Imp. en Formato</label>
+            <input type="number" className="w-20 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-orange-500" placeholder="0" value={material.cabida_imp_formato} onChange={(event) => cambiarCampo('cabida_imp_formato', event.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-600">Total de Impresión</label>
+            <input type="text" inputMode="numeric" className="w-20 rounded border border-gray-300 px-2 py-1 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="0" value={materialCalculado.total_impresion} onChange={(event) => cambiarCampo('total_impresion', event.target.value)} />
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+  );
+};
+
 const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
   cantidad,
+  materialesAdicionales,
+  setMaterialesAdicionales,
   setCantidad,
   concepto,
   setConcepto,
@@ -210,21 +427,22 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
   setCorteMaterial,
   tamanoPliego,
   setTamanoPliego,
-  cabidaProducto,
-  setCabidaProducto,
   cantidadPliegosCompra,
   setCantidadPliegosCompra,
   exceso,
   setExceso,
   totalPliegos,
+  setTotalPliegos,
   cabidaCorte,
   setCabidaCorte,
   guillotinaTamanoCorte,
   setGuillotinaTamanoCorte,
   formatosAImprimir,
+  setFormatosAImprimir,
   cabidaImpFormato,
   setCabidaImpFormato,
   totalImpresion,
+  setTotalImpresion,
   impresion,
   setImpresion,
   instruccionesImpresion,
@@ -242,6 +460,7 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
   estilos,
   setEstilos,
 }) => {
+  const [materialPendienteEliminar, setMaterialPendienteEliminar] = React.useState<string | null>(null);
   const [seccionesEstilo, setSeccionesEstilo] = React.useState<Record<string, EstiloSeccionOffset>>({
     trabajo: { ...ESTILO_OFFSET_DEFAULT },
     material: { ...ESTILO_OFFSET_DEFAULT },
@@ -362,6 +581,7 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
               onChange={setCantidad}
               onFocus={() => setCampoEstiloActivo('cantidad')}
               inputClassName="w-20 min-h-[38px] px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+              inputWidth={112}
             />
           </div>
 
@@ -386,6 +606,7 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
               onChange={setTamanoAbierto1}
               onFocus={() => setCampoEstiloActivo('tamano_abierto_1')}
               inputClassName="w-20 min-h-[38px] px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+              inputWidth={112}
             />
           </div>
 
@@ -397,6 +618,7 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
               onChange={setTamanoCerrado1}
               onFocus={() => setCampoEstiloActivo('tamano_cerrado_1')}
               inputClassName="w-20 min-h-[38px] px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+              inputWidth={112}
             />
           </div>
         </div>
@@ -452,7 +674,12 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
               isTextarea={true}
               inputClassName="w-full min-h-[32px] px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-green-500 text-sm resize-none"
             />
-            <div className="flex flex-wrap gap-3 mt-1">
+          </div>
+
+          {/* Columna 2 — Guillotina */}
+          <div className="flex flex-col gap-2 w-[27%]">
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide border-b border-gray-100 pb-1">Guillotina</p>
+            <div className="flex flex-wrap gap-3">
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Tamaño Pliego</label>
                 <input
@@ -464,22 +691,13 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Cabida Prod.</label>
-                <input
-                  type="number"
-                  className="w-16 px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-green-500 text-sm"
-                  placeholder="0"
-                  value={cabidaProducto}
-                  onChange={(e) => setCabidaProducto(e.target.value)}
-                />
-              </div>
-              <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Cantidad de Pliegos</label>
                 <input
                   type="text"
-                  className="w-16 px-2 py-1 border border-gray-300 rounded bg-gray-50 font-semibold text-gray-700 cursor-not-allowed text-sm"
+                  inputMode="numeric"
+                  className="w-16 px-2 py-1 border border-gray-300 rounded font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
                   value={cantidadPliegosCompra}
-                  readOnly
+                  onChange={(e) => setCantidadPliegosCompra(e.target.value)}
                   placeholder="0"
                 />
               </div>
@@ -495,19 +713,15 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
                 />
               </div>
             </div>
-          </div>
-
-          {/* Columna 2 — Guillotina */}
-          <div className="flex flex-col gap-2 w-[27%]">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide border-b border-gray-100 pb-1">Guillotina</p>
             <div className="flex flex-wrap gap-3">
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Pliegos a Cortar</label>
                 <input
                   type="text"
-                  className="w-16 px-2 py-1 border border-gray-300 rounded bg-gray-50 font-semibold text-gray-700 cursor-not-allowed text-sm"
+                  inputMode="numeric"
+                  className="w-16 px-2 py-1 border border-gray-300 rounded font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
                   value={totalPliegos}
-                  readOnly
+                  onChange={(e) => setTotalPliegos(e.target.value)}
                   placeholder="0"
                 />
               </div>
@@ -542,9 +756,10 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
                 <label className="block text-xs font-medium text-gray-600 mb-1">Formatos a Imprimir</label>
                 <input
                   type="text"
-                  className="w-20 px-2 py-1 border border-gray-300 rounded bg-gray-50 font-semibold text-gray-700 cursor-not-allowed text-sm"
+                  inputMode="numeric"
+                  className="w-20 px-2 py-1 border border-gray-300 rounded font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
                   value={formatosAImprimir}
-                  readOnly
+                  onChange={(e) => setFormatosAImprimir(e.target.value)}
                   placeholder="0"
                 />
               </div>
@@ -562,9 +777,10 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
                 <label className="block text-xs font-medium text-gray-600 mb-1">Total de Impresión</label>
                 <input
                   type="text"
-                  className="w-20 px-2 py-1 border border-gray-300 rounded bg-gray-50 text-sm font-semibold text-gray-700 cursor-not-allowed"
+                  inputMode="numeric"
+                  className="w-20 px-2 py-1 border border-gray-300 rounded text-sm font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
                   value={totalImpresion}
-                  readOnly
+                  onChange={(e) => setTotalImpresion(e.target.value)}
                   placeholder="0"
                 />
               </div>
@@ -572,6 +788,31 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
           </div>
 
         </div>
+
+        {materialesAdicionales.length > 0 && (
+          <div className="mt-4 space-y-4">
+            {materialesAdicionales.map((material, index) => (
+              <MaterialAdicionalOffsetCard
+                key={material.id}
+                material={material}
+                cantidad={cantidad}
+                numero={index + 2}
+                onChange={(materialActualizado) => setMaterialesAdicionales((actuales) =>
+                  actuales.map((actual) => actual.id === materialActualizado.id ? materialActualizado : actual)
+                )}
+                onRemove={() => setMaterialPendienteEliminar(material.id)}
+              />
+            ))}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setMaterialesAdicionales((actuales) => [...actuales, crearMaterialAdicionalOffset()])}
+          className="mt-4 rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+        >
+          + Añadir material adicional
+        </button>
       </div>
 
       {/* Prensa y Observaciones - Diseño horizontal */}
@@ -727,6 +968,47 @@ const FormularioOrdenOffset: React.FC<FormularioOrdenOffsetProps> = ({
           />
         </div>
       </div>
+
+      {materialPendienteEliminar !== null && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setMaterialPendienteEliminar(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirmar-eliminar-material-titulo"
+            className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="confirmar-eliminar-material-titulo" className="text-lg font-bold text-gray-900">
+              Eliminar material adicional
+            </h3>
+            <p className="mt-2 text-sm text-gray-600">
+              ¿Estás seguro de que deseas eliminar este cuadro?
+            </p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setMaterialPendienteEliminar(null)}
+                className="rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMaterialesAdicionales((actuales) => actuales.filter((material) => material.id !== materialPendienteEliminar));
+                  setMaterialPendienteEliminar(null);
+                }}
+                className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
