@@ -8,6 +8,7 @@ interface OrdenEtiqueta {
   concepto?: string;
   tipo_orden?: string;
   fecha_creacion?: string;
+  fecha_entrega?: string;
 }
 
 interface EtiquetaFormData {
@@ -26,6 +27,9 @@ interface EtiquetaFormData {
   codigo: string;
   lote: string;
   fecha: string;
+  fechaElaboracion: string;
+  fechaCaducidad: string;
+  peso: string;
   lugarEntrega: string;
   ciudad: string;
   core: string;
@@ -85,7 +89,10 @@ const defaultEtiquetaForm = (orden: OrdenEtiqueta | null, producto?: any): Etiqu
     unidad3: '',
     codigo: codigoCliente,
     lote: loteProduccion,
-    fecha: getLocalDateValue(),
+    fecha: orden?.fecha_entrega?.slice(0, 10) || getLocalDateValue(),
+    fechaElaboracion: '',
+    fechaCaducidad: '',
+    peso: '',
     lugarEntrega: '',
     ciudad: '',
     core: '',
@@ -112,7 +119,7 @@ const paquete = [form.paquete1, form.paquete2, form.paquete3].filter(Boolean).jo
 const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ orden, producto, isOpen, onClose }) => {
   const [form, setForm] = useState<EtiquetaFormData>(() => defaultEtiquetaForm(orden, producto));
   const [generalChecked, setGeneralChecked] = useState<boolean>(true);
-  const [miniChecked, setMiniChecked] = useState<boolean>(true);
+  const [miniChecked, setMiniChecked] = useState<boolean>(false);
   const [numeroEtiquetasGeneral, setNumeroEtiquetasGeneral] = useState<string>('1');
   const [numeroEtiquetasMini, setNumeroEtiquetasMini] = useState<string>('1');
   const [vincularNumeroCajaEtiquetas, setVincularNumeroCajaEtiquetas] = useState<boolean>(false);
@@ -124,7 +131,7 @@ const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ ord
     if (isOpen) {
       setForm(defaultEtiquetaForm(orden, producto));
       setGeneralChecked(true);
-      setMiniChecked(true);
+      setMiniChecked(false);
       setNumeroEtiquetasGeneral('1');
       setNumeroEtiquetasMini('1');
       setVincularNumeroCajaEtiquetas(false);
@@ -144,6 +151,9 @@ const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ ord
     codigo: cleanText(form.codigo || ''),
     lote: cleanText(form.lote || ''),
     fecha: cleanText(form.fecha || formatDate(form.fecha || '')),
+    fechaElaboracion: cleanText(form.fechaElaboracion || ''),
+    fechaCaducidad: cleanText(form.fechaCaducidad || ''),
+    peso: cleanText(form.peso || ''),
     lugarEntrega: cleanText(form.lugarEntrega || ''),
     ciudad: cleanText(form.ciudad || ''),
     core: cleanText(form.core || ''),
@@ -218,8 +228,12 @@ const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ ord
         codigo: form.codigo,
         lote: form.lote,
         fecha: form.fecha,
+        fechaElaboracion: form.fechaElaboracion,
+        fechaCaducidad: form.fechaCaducidad,
+        peso: form.peso,
         lugarEntrega: form.lugarEntrega,
         ciudad: form.ciudad,
+        tipoOrden: 'offset',
         core: form.core,
         pesoNeto: form.pesoNeto,
         pesoBruto: form.pesoBruto,
@@ -360,7 +374,16 @@ const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ ord
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {renderInput('Fecha', form.fecha, (value) => updateField('fecha', value), undefined, 'date')}
+          {renderInput('Fecha de entrega', form.fecha, (value) => updateField('fecha', value), undefined, 'date')}
+          {renderInput('Peso', form.peso, (value) => updateField('peso', value), 'Ej. 25 kg')}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {renderInput('Fecha de elaboración', form.fechaElaboracion, (value) => updateField('fechaElaboracion', value), undefined, 'date')}
+          {renderInput('Fecha de caducidad', form.fechaCaducidad, (value) => updateField('fechaCaducidad', value), undefined, 'date')}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {renderInput('Ciudad', form.ciudad, (value) => updateField('ciudad', value))}
         </div>
 
