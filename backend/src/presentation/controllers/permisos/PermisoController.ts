@@ -6,6 +6,7 @@ import { UpdatePermisosUsuarioUseCase } from "../../../application/use-cases/per
 import { VerificarPermisoUseCase } from "../../../application/use-cases/permisos/VerificarPermisoUseCase";
 import { PermisoRepository } from "../../../domain/repositories/permisos/PermisoRepository";
 import { getCrudModules } from "../../../config/permissionCatalog";
+import { userHasAdminRole } from "../../../shared/security/userRoles";
 
 export class PermisoController {
   constructor(
@@ -36,7 +37,7 @@ export class PermisoController {
 
   misPermisos = async (req: any, res: Response) => {
     try {
-      const esAdmin = req.user?.rol === "admin";
+      const esAdmin = userHasAdminRole(req.user) || await this.repo.isAdmin(req.user.id);
       res.json(await this.getPermisosUseCase.execute(req.user.id, esAdmin));
     } catch (e) { this._handle(res, e); }
   };
@@ -52,7 +53,7 @@ export class PermisoController {
   verificar = async (req: any, res: Response) => {
     try {
       const { modulo, accion } = req.body;
-      const esAdmin = req.user?.rol === "admin";
+      const esAdmin = userHasAdminRole(req.user) || await this.repo.isAdmin(req.user.id);
       const tiene = await this.verificarUseCase.execute(req.user.id, modulo, accion, esAdmin);
       res.json({ tiene_permiso: tiene });
     } catch (e) { this._handle(res, e); }

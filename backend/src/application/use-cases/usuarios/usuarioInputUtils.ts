@@ -24,6 +24,20 @@ export const ensureAreaIds = (
   return areaIds;
 };
 
+export const ensureRoleIds = (roleIdsInput: Array<number | string> | undefined) => {
+  if (roleIdsInput === undefined) return [];
+  if (!Array.isArray(roleIdsInput)) {
+    throw new AppError("La lista de roles adicionales no es valida", 400);
+  }
+
+  const roleIds = roleIdsInput.map((value) => Number(value));
+  if (roleIds.some((value) => !Number.isInteger(value) || value <= 0)) {
+    throw new AppError("La lista de roles adicionales contiene valores invalidos", 400);
+  }
+
+  return Array.from(new Set(roleIds));
+};
+
 export const buildEmailConfig = (nombre?: string | null, emailPersonal?: string | null): string => {
   if (nombre && String(nombre).trim()) {
     const firstName = String(nombre).trim().split(" ")[0];

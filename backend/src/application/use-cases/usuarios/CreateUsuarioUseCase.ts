@@ -4,7 +4,7 @@ import {
   CreateUsuarioRepositoryInput,
   UsuarioRepository,
 } from "../../../domain/repositories/usuarios/UsuarioRepository";
-import { buildEmailConfig, ensureAreaIds } from "./usuarioInputUtils";
+import { buildEmailConfig, ensureAreaIds, ensureRoleIds } from "./usuarioInputUtils";
 
 export interface CreateUsuarioInput {
   email: string;
@@ -13,6 +13,7 @@ export interface CreateUsuarioInput {
   nombre: string;
   apellido?: string | null;
   rol: string;
+  roles_adicionales?: Array<number | string>;
   area_id?: number | string | null;
   area_ids?: Array<number | string>;
   email_personal?: string | null;
@@ -41,6 +42,7 @@ export class CreateUsuarioUseCase {
       nombre: String(input.nombre || "").trim(),
       apellido: input.apellido ? String(input.apellido).trim() : null,
       rol: String(input.rol || "").trim(),
+      roles_adicionales: ensureRoleIds(input.roles_adicionales),
       area_ids: normalizedAreaIds,
       email_personal: input.email_personal ? String(input.email_personal).trim() : null,
       email_config: buildEmailConfig(input.nombre, input.email_personal),

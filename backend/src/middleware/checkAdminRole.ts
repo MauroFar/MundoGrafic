@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { Client } from 'pg';
+import { userHasAdminRole } from '../shared/security/userRoles';
 
 /**
  * Middleware para verificar si el usuario tiene un rol de sistema (admin)
@@ -18,7 +19,7 @@ function checkAdminRole(client: Client) {
       }
 
       // Verificar si el usuario es admin desde el JWT primero
-      if (user.rol === 'admin') {
+      if (userHasAdminRole(user)) {
         console.log('✅ [checkAdminRole] Usuario es admin (desde JWT) - Acceso permitido');
         (req as any).user.esAdmin = true;
         (req as any).user.rolNombre = 'admin';
@@ -28,9 +29,31 @@ function checkAdminRole(client: Client) {
       // Consultar si el usuario tiene un rol de sistema (es_sistema = true) desde la base de datos
       console.log('🔍 [checkAdminRole] Consultando rol para usuario ID:', user.id);
       const result = await client.query(`
-        SELECT u.rol, r.es_sistema, r.nombre as rol_nombre
+        SELECT
+          u.rol,
+          (
+            LOWER(u.rol) = 'admin'
+            OR EXISTS (
+              SELECT 1
+              FROM usuarios_roles ur
+              JOIN roles r ON r.id = ur.rol_id
+              WHERE ur.usuario_id = u.id
+                AND (LOWER(r.nombre) = 'admin' OR r.es_sistema = true)
+            )
+          ) AS es_admin,
+          COALESCE(
+            (
+              SELECT r.nombre
+              FROM usuarios_roles ur
+              JOIN roles r ON r.id = ur.rol_id
+              WHERE ur.usuario_id = u.id
+                AND (LOWER(r.nombre) = 'admin' OR r.es_sistema = true)
+              ORDER BY LOWER(r.nombre) = 'admin' DESC
+              LIMIT 1
+            ),
+            u.rol
+          ) AS rol_nombre
         FROM usuarios u
-        LEFT JOIN roles r ON u.rol_id = r.id
         WHERE u.id = $1 AND u.activo = true
       `, [user.id]);
 
@@ -48,7 +71,7 @@ function checkAdminRole(client: Client) {
       console.log('👤 [checkAdminRole] Rol encontrado:', userRole);
 
       // Verificar si es admin por el campo 'rol' o si tiene es_sistema = true
-      if (userRole.rol === 'admin' || userRole.es_sistema) {
+      if (userRole.es_admin) {
         console.log('✅ [checkAdminRole] Usuario es admin - Acceso permitido');
         (req as any).user.esAdmin = true;
         (req as any).user.rolNombre = userRole.rol_nombre || userRole.rol;

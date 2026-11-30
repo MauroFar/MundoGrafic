@@ -10,6 +10,7 @@ import { FaSave, FaEye, FaTimes, FaCalculator } from "react-icons/fa";
 import { generarVistaPreviaPDF } from '../../services/cotizacionPreviewService';
 import ItemEditorModal from './ItemEditorModal';
 import CotizadorDigital from '../produccion/CotizadorDigital';
+import { currentUserHasRole, getCurrentUserId } from '../../lib/userRoles';
 
 function CotizacionesCrear() {
   const { id } = useParams();
@@ -70,7 +71,7 @@ function CotizacionesCrear() {
   const [uploadingImages, setUploadingImages] = useState({}); // Controla el loading de cada imagen
   const [usarContacto, setUsarContacto] = useState(false);
   const [contacto, setContacto] = useState("");
-  const [usarCeluar, setUsarCeluar] = useState(false);
+  const [usarCeluar, setUsarCeluar] = useState(!id);
   const [boldStates, setBoldStates] = useState([]); // Estado para rastrear si el cursor está en texto en negrita
   const [underlineStates, setUnderlineStates] = useState([]); // Estado para rastrear si el cursor está en texto subrayado
   const [colorStates, setColorStates] = useState([]); // Color activo por fila
@@ -363,7 +364,7 @@ function CotizacionesCrear() {
     const apellidoUsuario = localStorage.getItem('apellido') || '';
     const nombreCompletoUsuario = localStorage.getItem('nombre_completo') || [nombreUsuario, apellidoUsuario].filter(Boolean).join(' ').trim();
     console.log('🔍 Rol del usuario:', rolUsuario);
-    const esVendedorActual = rolUsuario === 'vendedor' || rolUsuario === 'Vendedor';
+    const esVendedorActual = currentUserHasRole('vendedor');
     setEsVendedor(esVendedorActual);
     
     // Si es vendedor, pre-llenar su nombre. Si no, dejar en blanco
@@ -390,8 +391,19 @@ function CotizacionesCrear() {
     })
       .then(res => res.json())
       .then(data => {
-        console.log('👥 Vendedores cargados:', data);
-        setVendedores(data);
+        const listaVendedores = Array.isArray(data) ? data : [];
+        console.log('👥 Vendedores cargados:', listaVendedores);
+        setVendedores(listaVendedores);
+
+        if (!id && esVendedorActual) {
+          const vendedorActual = listaVendedores.find(
+            (vendedor) => Number(vendedor.id) === getCurrentUserId(),
+          );
+          if (vendedorActual) {
+            setCeluar(vendedorActual.celular || '');
+            setUsarCeluar(true);
+          }
+        }
       })
       .catch(err => console.error('❌ Error cargando vendedores:', err));
   }, []);

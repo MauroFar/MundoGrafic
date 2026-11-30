@@ -10,6 +10,8 @@ const Sidebar = () => {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("rol");
+    localStorage.removeItem("roles");
+    localStorage.removeItem("user");
     navigate("/", { replace: true });
     window.location.reload(); // Fuerza recarga y limpieza de la UI
   };

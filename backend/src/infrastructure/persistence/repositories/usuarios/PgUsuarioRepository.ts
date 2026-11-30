@@ -42,6 +42,7 @@ export class PgUsuarioRepository implements UsuarioRepository {
       );
 
       const newUserId = insertResult.rows[0].id;
+      await this.syncUserRoles(newUserId, rolId, input.roles_adicionales);
       const modulos = getCrudModuleIds();
 
       for (const modulo of modulos) {
@@ -74,6 +75,7 @@ export class PgUsuarioRepository implements UsuarioRepository {
         u.nombre,
         u.apellido,
         u.rol,
+        u.rol_id,
         u.area_id,
         u.activo,
         u.fecha_creacion,
@@ -88,7 +90,32 @@ export class PgUsuarioRepository implements UsuarioRepository {
             NULL
           ),
           ARRAY[]::INTEGER[]
-        ) AS area_ids
+        ) AS area_ids,
+        ARRAY(
+          SELECT DISTINCT assigned.rol_id
+          FROM (
+            SELECT ur.rol_id
+            FROM usuarios_roles ur
+            WHERE ur.usuario_id = u.id
+            UNION
+            SELECT u.rol_id
+          ) assigned
+          WHERE assigned.rol_id IS NOT NULL
+          ORDER BY assigned.rol_id
+        ) AS rol_ids,
+        ARRAY(
+          SELECT DISTINCT assigned.nombre
+          FROM (
+            SELECT r.nombre
+            FROM usuarios_roles ur
+            JOIN roles r ON r.id = ur.rol_id
+            WHERE ur.usuario_id = u.id
+            UNION
+            SELECT u.rol
+          ) assigned
+          WHERE assigned.nombre IS NOT NULL
+          ORDER BY assigned.nombre
+        ) AS roles
       FROM usuarios u
       LEFT JOIN usuarios_areas ua ON ua.usuario_id = u.id
       GROUP BY
@@ -98,6 +125,7 @@ export class PgUsuarioRepository implements UsuarioRepository {
         u.nombre,
         u.apellido,
         u.rol,
+        u.rol_id,
         u.area_id,
         u.activo,
         u.fecha_creacion,
@@ -114,7 +142,20 @@ export class PgUsuarioRepository implements UsuarioRepository {
 
   async findVendedores(): Promise<UsuarioVendedor[]> {
     const result = await this.client.query(
-      "SELECT id, nombre, apellido, email, celular FROM usuarios WHERE LOWER(rol) = LOWER($1) AND activo = true ORDER BY nombre, apellido",
+      `SELECT u.id, u.nombre, u.apellido, u.email, u.celular
+       FROM usuarios u
+       WHERE u.activo = true
+         AND (
+           LOWER(u.rol) = LOWER($1)
+           OR EXISTS (
+             SELECT 1
+             FROM usuarios_roles ur
+             JOIN roles r ON r.id = ur.rol_id
+             WHERE ur.usuario_id = u.id
+               AND LOWER(r.nombre) = LOWER($1)
+           )
+         )
+       ORDER BY u.nombre, u.apellido`,
       ["vendedor"],
     );
 
@@ -132,6 +173,9 @@ export class PgUsuarioRepository implements UsuarioRepository {
         [input.rol],
       );
       const rolId = rolResult.rows.length > 0 ? rolResult.rows[0].id : null;
+      const additionalRoleIds = input.roles_adicionales === undefined
+        ? await this.findAdditionalRoleIds(input.id)
+        : input.roles_adicionales;
 
       let query = "UPDATE usuarios SET email = $1, nombre_usuario = $2, nombre = $3, apellido = $4, rol = $5, rol_id = $6, area_id = $7, activo = $8, email_personal = $9, email_config = $10, celular = $11";
       let params: any[] = [
@@ -178,6 +222,7 @@ export class PgUsuarioRepository implements UsuarioRepository {
         return null;
       }
 
+      await this.syncUserRoles(input.id, rolId, additionalRoleIds);
       await this.syncUserAreas(input.id, input.area_ids);
       await this.client.query("COMMIT");
       return result.rows[0];
@@ -230,5 +275,41 @@ export class PgUsuarioRepository implements UsuarioRepository {
     }
 
     await this.client.query("UPDATE usuarios SET area_id = $1 WHERE id = $2", [areaIds[0], usuarioId]);
+  }
+
+  private async findAdditionalRoleIds(usuarioId: number): Promise<number[]> {
+    const result = await this.client.query(
+      `SELECT ur.rol_id
+       FROM usuarios_roles ur
+       JOIN usuarios u ON u.id = ur.usuario_id
+       WHERE u.id = $1
+         AND ur.rol_id IS DISTINCT FROM u.rol_id`,
+      [usuarioId],
+    );
+    return result.rows.map((row: { rol_id: number }) => Number(row.rol_id));
+  }
+
+  private async syncUserRoles(usuarioId: number, primaryRoleId: number | null, additionalRoleIds: number[]) {
+    const roleIds = Array.from(
+      new Set([primaryRoleId, ...additionalRoleIds].filter((roleId): roleId is number => Number.isInteger(roleId) && Number(roleId) > 0)),
+    );
+
+    if (roleIds.length > 0) {
+      const activeRoles = await this.client.query(
+        "SELECT id FROM roles WHERE id = ANY($1::integer[]) AND activo = true",
+        [roleIds],
+      );
+      if (activeRoles.rows.length !== roleIds.length) {
+        throw new Error("Uno o mas roles seleccionados no existen o estan inactivos");
+      }
+    }
+
+    await this.client.query("DELETE FROM usuarios_roles WHERE usuario_id = $1", [usuarioId]);
+    for (const roleId of roleIds) {
+      await this.client.query(
+        "INSERT INTO usuarios_roles (usuario_id, rol_id) VALUES ($1, $2) ON CONFLICT (usuario_id, rol_id) DO NOTHING",
+        [usuarioId, roleId],
+      );
+    }
   }
 }

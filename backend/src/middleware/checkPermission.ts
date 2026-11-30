@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { userHasAdminRole } from '../shared/security/userRoles';
 
 interface AuthRequest extends Request {
   user?: {
@@ -18,7 +19,7 @@ export const checkPermission = (client: any, modulo: string, accion: 'crear' | '
       }
 
       // Admin tiene todos los permisos
-      if (usuario.rol === 'admin') {
+      if (userHasAdminRole(usuario)) {
         console.log(`✅ [checkPermission] Usuario es admin - Permiso concedido para ${accion} en ${modulo}`);
         return next();
       }
