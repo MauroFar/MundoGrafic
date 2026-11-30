@@ -331,7 +331,6 @@ const GenerarEtiquetasModal: React.FC<GenerarEtiquetasModalProps> = ({ orden, pr
                     className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
                     value={form[`paquete${index}` as keyof Pick<EtiquetaFormData, 'paquete1' | 'paquete2' | 'paquete3'>]}
                     onChange={(e) => updateField(`paquete${index}` as keyof EtiquetaFormData, e.target.value)}
-                    placeholder={index === 1 ? '5' : index === 2 ? 'R' : 'P'}
                   />
                 ))}
               </div>
@@ -348,7 +347,6 @@ const GenerarEtiquetasModal: React.FC<GenerarEtiquetasModalProps> = ({ orden, pr
                     className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
                     value={form[`unidad${index}` as keyof Pick<EtiquetaFormData, 'unidad1' | 'unidad2' | 'unidad3'>]}
                     onChange={(e) => updateField(`unidad${index}` as keyof EtiquetaFormData, e.target.value)}
-                    placeholder={index === 1 ? '1000' : index === 2 ? 'cm' : 'm'}
                   />
                 ))}
               </div>
