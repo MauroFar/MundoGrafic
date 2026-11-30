@@ -26,6 +26,7 @@ const MainMenu = () => {
   }, []);
 
   const allItems = [
+    { key: 'cotizaciones', label: 'Cotizaciones', onClick: () => navigate('/cotizaciones'), color: 'bg-emerald-600' },
     { key:  'lista-pedidos', label: 'Lista de Pedidos', onClick: () => navigate('/pedidos/lista'), color: 'bg-yellow-600' },
     { key: 'produccion', label: 'Producción', onClick: () => navigate('/produccion/kanban'), color: 'bg-blue-600' },
     { key: 'registro-operario', label: 'Registro Operario', onClick: () => navigate('/registros/operario'), color: 'bg-indigo-600' },

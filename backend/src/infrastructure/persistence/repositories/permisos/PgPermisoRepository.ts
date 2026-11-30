@@ -23,14 +23,22 @@ export class PgPermisoRepository implements PermisoRepository {
 
   async isAdmin(userId: number): Promise<boolean> {
     const r = await this.client.query(
-      `SELECT u.rol, r.es_sistema
+      `SELECT (
+         LOWER(u.rol) = 'admin'
+         OR EXISTS (
+           SELECT 1
+           FROM usuarios_roles ur
+           JOIN roles r ON r.id = ur.rol_id
+           WHERE ur.usuario_id = u.id
+             AND (LOWER(r.nombre) = 'admin' OR r.es_sistema = true)
+         )
+       ) AS es_admin
        FROM usuarios u
-       LEFT JOIN roles r ON u.rol_id = r.id
        WHERE u.id = $1 AND u.activo = true`,
       [userId]
     );
     if (!r.rows.length) return false;
-    return r.rows[0].rol === "admin" || r.rows[0].es_sistema === true;
+    return r.rows[0].es_admin === true;
   }
 
   async tienePermiso(userId: number, modulo: string, accion: string): Promise<boolean> {

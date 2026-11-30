@@ -4,6 +4,7 @@ import { ListPrensasUseCase } from "../../../application/use-cases/prensas/ListP
 import { CreatePrensaUseCase } from "../../../application/use-cases/prensas/CreatePrensaUseCase";
 import { UpdatePrensaUseCase } from "../../../application/use-cases/prensas/UpdatePrensaUseCase";
 import { DeactivatePrensaUseCase } from "../../../application/use-cases/prensas/DeactivatePrensaUseCase";
+import { userHasAdminRole } from "../../../shared/security/userRoles";
 
 export class PrensaController {
   constructor(
@@ -21,7 +22,7 @@ export class PrensaController {
 
   listarTodas = async (req: any, res: Response) => {
     try {
-      if (req.user?.rol !== "admin") return res.status(403).json({ error: "No autorizado" });
+      if (!userHasAdminRole(req.user)) return res.status(403).json({ error: "No autorizado" });
       res.json(await this.listUseCase.execute(false));
     } catch (e) { this._handle(res, e); }
   };
@@ -36,7 +37,7 @@ export class PrensaController {
 
   editar = async (req: any, res: Response) => {
     try {
-      if (req.user?.rol !== "admin") return res.status(403).json({ error: "No autorizado" });
+      if (!userHasAdminRole(req.user)) return res.status(403).json({ error: "No autorizado" });
       const id = Number.parseInt(req.params.id, 10);
       const { nombre, descripcion, activo } = req.body;
       res.json(await this.updateUseCase.execute(id, nombre, descripcion, activo));
@@ -45,7 +46,7 @@ export class PrensaController {
 
   desactivar = async (req: any, res: Response) => {
     try {
-      if (req.user?.rol !== "admin") return res.status(403).json({ error: "No autorizado" });
+      if (!userHasAdminRole(req.user)) return res.status(403).json({ error: "No autorizado" });
       const id = Number.parseInt(req.params.id, 10);
       await this.deactivateUseCase.execute(id);
       res.json({ message: "Prensa desactivada correctamente" });

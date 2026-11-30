@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { usePermisosContext } from "../context/PermisosContext";
+import { currentUserHasRole } from "../lib/userRoles";
 
 type Accion = "crear" | "leer" | "editar" | "eliminar";
 
@@ -61,9 +62,7 @@ export const usePermisos = () => {
   };
 
   const tienePermiso = (modulo: string, accion: Accion): boolean => {
-    const rol = localStorage.getItem("rol");
-    const user = JSON.parse(localStorage.getItem("user") ?? "{}") as { rol?: string };
-    if (rol === "admin" || user.rol === "admin") return true;
+    if (currentUserHasRole("admin")) return true;
 
     const permisoModulo = permisos[modulo];
     if (!permisoModulo) return false;

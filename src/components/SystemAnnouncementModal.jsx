@@ -215,7 +215,7 @@ const SystemAnnouncementModal = () => {
 
   return (
     <div className="fixed inset-x-0 top-4 z-[2147483647] flex justify-center px-3">
-      <div className="w-full max-w-xl rounded-xl border border-amber-200 bg-white shadow-xl ring-1 ring-slate-200">
+      <div className="w-full max-w-xl max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-amber-200 bg-white shadow-xl ring-1 ring-slate-200">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-amber-50 px-4 py-2.5">
           <div className="min-w-0">
             <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-amber-700">Aviso del sistema</p>
@@ -241,7 +241,7 @@ const SystemAnnouncementModal = () => {
 
         <div className="space-y-3 p-4">
           <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-slate-700">
-            <p className="leading-5 whitespace-pre-line line-clamp-3">{announcement.message}</p>
+            <p className="leading-5 whitespace-pre-wrap break-words">{announcement.message}</p>
           </div>
 
           {isExpanded && (

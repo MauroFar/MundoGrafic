@@ -32,7 +32,7 @@ const bloquearScrollNumero = (event) => {
 };
 
 const validarMargenBase = (valor) => {
-  const numero = Number(valor ?? 0);
+  const numero = Number(valor);
   if (Number.isFinite(numero) && numero < MARGEN_MINIMO) {
     return false;
   }
@@ -106,10 +106,20 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
         ]);
 
         const tiposActivos = (tiposProductoData || []).filter((item) => item.activo !== false);
+        const materialesOrdenados = [...(materialesData || [])]
+          .filter((item) => item.estado === 'Activo')
+          .sort((a, b) => Number(a.orden ?? 9999) - Number(b.orden ?? 9999) || String(a.nombre || '').localeCompare(String(b.nombre || '')));
+        const procesosOrdenados = [...(procesosData || [])]
+          .filter((item) => item.estado === 'Activo')
+          .sort((a, b) => Number(a.orden ?? 9999) - Number(b.orden ?? 9999) || String(a.nombre || '').localeCompare(String(b.nombre || '')));
+        const operativosOrdenados = [...(operativosData || [])]
+          .filter((item) => item.estado === 'Activo')
+          .sort((a, b) => Number(a.orden ?? 9999) - Number(b.orden ?? 9999) || String(a.concepto || '').localeCompare(String(b.concepto || '')));
+
         setTiposProducto(tiposActivos);
-        setMateriales((materialesData || []).filter((item) => item.estado === 'Activo'));
-        setProcesos((procesosData || []).filter((item) => item.estado === 'Activo'));
-        setOperativos((operativosData || []).filter((item) => item.estado === 'Activo'));
+        setMateriales(materialesOrdenados);
+        setProcesos(procesosOrdenados);
+        setOperativos(operativosOrdenados);
         const margenesOrdenados = [...((configData?.margenes || []) || [])].sort((a, b) => Number(a.orden || 0) - Number(b.orden || 0) || String(a.nombre || '').localeCompare(String(b.nombre || '')));
         const plazosOrdenados = [...((configData?.plazos || []) || [])].sort((a, b) => Number(a.orden || 0) - Number(b.orden || 0) || Number(a.dias || 0) - Number(b.dias || 0));
         const margenPorDefecto = margenesOrdenados.find((item) => item.activo) || margenesOrdenados[0];
@@ -163,7 +173,10 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
     }
   }, [margenSeleccionado]);
 
-  const margenActivo = useMemo(() => Number(margenPreview ?? margenSeleccionado?.porcentaje ?? 30), [margenPreview, margenSeleccionado]);
+  const margenActivo = useMemo(
+    () => Number(margenPreview === '' ? (margenSeleccionado?.porcentaje ?? MARGEN_MINIMO) : (margenPreview ?? margenSeleccionado?.porcentaje ?? MARGEN_MINIMO)),
+    [margenPreview, margenSeleccionado],
+  );
 
   const productoIdSeleccionado = Number(productoSeleccionado || 0);
   const cantidadNumero = Number(cantidad || 0);
@@ -337,12 +350,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
   }, [creditTerms, plazoOverrides, subtotalConMargen]);
 
   const actualizarMargenLocal = (margenId, porcentaje) => {
-    const valor = Number(porcentaje || 0);
-    if (Number.isFinite(valor) && valor < MARGEN_MINIMO) {
-      setWarningModal({ isOpen: true, message: 'El margen base establecido es de 30%. No se permite un valor menor.' });
-      return;
-    }
-    setMargenPreview(valor);
+    setMargenPreview(porcentaje);
     setMargenSeleccionadoId(Number(margenId));
   };
 
@@ -385,6 +393,31 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
 
   const renderCotizadorContent = () => (
     <>
+      {warningModal.isOpen && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div className="flex items-start gap-3 mb-4">
+              <div className="bg-amber-100 text-amber-700 rounded-full p-2">
+                <span className="text-lg font-bold">!</span>
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-800">Advertencia</h3>
+                <p className="text-sm text-gray-600 mt-2">{warningModal.message}</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end mt-6">
+              <button
+                type="button"
+                onClick={() => setWarningModal({ isOpen: false, message: '' })}
+                className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-medium"
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
           <p className="text-sm uppercase tracking-[0.2em] text-emerald-600 font-semibold">Producción</p>
@@ -452,10 +485,19 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
                             <input
                               type="number"
                               step="0.01"
-                              value={Number(Number(margenSeleccionado?.id) === Number(margen.id) ? (margenPreview ?? margen.porcentaje ?? 0) : (margen.porcentaje ?? 0))}
+                              value={Number(margenSeleccionado?.id) === Number(margen.id) ? (margenPreview ?? margen.porcentaje ?? '') : (margen.porcentaje ?? '')}
                               onChange={(e) => {
                                 const nextValue = e.target.value;
                                 actualizarMargenLocal(margen.id, nextValue);
+                              }}
+                              onBlur={(e) => {
+                                const nextValue = e.target.value;
+                                if (nextValue !== '' && !validarMargenBase(nextValue)) {
+                                  setWarningModal({
+                                    isOpen: true,
+                                    message: `El margen ingresado es menor al mínimo de ${MARGEN_MINIMO}%. Puedes continuar, pero revisa el valor.`,
+                                  });
+                                }
                               }}
                               onWheel={bloquearScrollNumero}
                               className="w-20 border border-slate-300 rounded px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -548,7 +590,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Ancho impresión (cm) - fijo</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Ancho máximo Impresión</label>
                   <input
                     type="number"
                     step="0.01"
@@ -679,7 +721,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
 
               <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
                 <div className="bg-slate-100 px-4 py-3 border-b border-slate-200">
-                  <h2 className="font-bold text-slate-800">Procesos y acabados</h2>
+                  <h2 className="font-bold text-slate-800">Impresión y terminados</h2>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -790,7 +832,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
               <span>{formatMoney(materialTotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-300">Impresión / Acabados</span>
+              <span className="text-slate-300">Impresión y terminados</span>
               <span>{formatMoney(procesoTotal)}</span>
             </div>
             <div className="flex justify-between">
@@ -901,31 +943,6 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      {warningModal.isOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <div className="flex items-start gap-3 mb-4">
-              <div className="bg-amber-100 text-amber-700 rounded-full p-2">
-                <span className="text-lg font-bold">!</span>
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-gray-800">Advertencia</h3>
-                <p className="text-sm text-gray-600 mt-2">{warningModal.message}</p>
-              </div>
-            </div>
-
-            <div className="flex justify-end mt-6">
-              <button
-                type="button"
-                onClick={() => setWarningModal({ isOpen: false, message: '' })}
-                className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-medium"
-              >
-                Entendido
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {renderCotizadorContent()}
     </div>
   );

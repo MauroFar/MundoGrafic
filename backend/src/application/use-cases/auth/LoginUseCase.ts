@@ -36,6 +36,7 @@ export class LoginUseCase {
     const user: AuthenticatedUser = {
       id: userRecord.id,
       rol: userRecord.rol,
+      roles: userRecord.roles?.length ? userRecord.roles : [userRecord.rol],
       nombre: userRecord.nombre,
       apellido: userRecord.apellido ?? null,
       email: userRecord.email,

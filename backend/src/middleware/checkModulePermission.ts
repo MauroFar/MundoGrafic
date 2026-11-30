@@ -1,3 +1,5 @@
+import { userHasAdminRole } from '../shared/security/userRoles';
+
 /**
  * Middleware para verificar si el usuario tiene permisos de lectura en un módulo específico
  * Esto permite que usuarios no-admin puedan acceder a interfaces si tienen permisos asignados
@@ -16,23 +18,31 @@ export default (client: any, modulo: string) => {
       console.log(`🔍 [checkModulePermission] Verificando acceso a módulo "${modulo}" para usuario ID: ${userId}`);
 
       // Verificar si es admin desde el JWT primero
-      if (req.user?.rol === 'admin') {
+      if (userHasAdminRole(req.user)) {
         console.log(`✅ [checkModulePermission] Usuario es admin (desde JWT) - Acceso total a "${modulo}"`);
         return next();
       }
 
       // Verificar si es admin desde la base de datos (campo rol o rol_id)
       const adminCheck = await client.query(
-        `SELECT u.rol, r.es_sistema, r.nombre as rol_nombre
+        `SELECT (
+           LOWER(u.rol) = 'admin'
+           OR EXISTS (
+             SELECT 1
+             FROM usuarios_roles ur
+             JOIN roles r ON r.id = ur.rol_id
+             WHERE ur.usuario_id = u.id
+               AND (LOWER(r.nombre) = 'admin' OR r.es_sistema = true)
+           )
+         ) AS es_admin
          FROM usuarios u
-         LEFT JOIN roles r ON u.rol_id = r.id
          WHERE u.id = $1 AND u.activo = true`,
         [userId]
       );
 
       if (adminCheck.rows.length > 0) {
         const userData = adminCheck.rows[0];
-        if (userData.rol === 'admin' || userData.es_sistema === true) {
+        if (userData.es_admin === true) {
           console.log(`✅ [checkModulePermission] Usuario es admin - Acceso total a "${modulo}"`);
           return next();
         }

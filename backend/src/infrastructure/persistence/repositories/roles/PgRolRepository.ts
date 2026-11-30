@@ -66,7 +66,10 @@ export class PgRolRepository implements RolRepository {
 
   async countUsersByRol(id: number): Promise<number> {
     const result = await this.client.query(
-      "SELECT COUNT(*) as total FROM usuarios WHERE rol_id = $1",
+      `SELECT COUNT(DISTINCT u.id) AS total
+       FROM usuarios u
+       LEFT JOIN usuarios_roles ur ON ur.usuario_id = u.id
+       WHERE u.rol_id = $1 OR ur.rol_id = $1`,
       [id],
     );
     return Number(result.rows[0]?.total || 0);

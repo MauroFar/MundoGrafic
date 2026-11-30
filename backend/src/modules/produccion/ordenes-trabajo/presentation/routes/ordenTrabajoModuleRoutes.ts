@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Client } from 'pg';
 import authRequired from '../../../../../middleware/auth';
 import checkPermission from '../../../../../middleware/checkPermission';
+import { userHasAdminRole } from '../../../../../shared/security/userRoles';
 
 // ── Infraestructura ──────────────────────────────────────────────────────────
 import { PgOrdenLegacyRepository } from '../../shared/infrastructure/persistence/PgOrdenLegacyRepository';
@@ -404,7 +405,7 @@ export function createOrdenesTrabajoModuleRoutes(client: Client) {
       try {
         const id = parseInt(req.params.id, 10);
         const userId = req.user.id;
-        const esAdmin = String(req.user?.rol || '').toLowerCase() === 'admin';
+        const esAdmin = userHasAdminRole(req.user);
         const bloqueada = await ordenRepo.fueEnviadaAProduccion(id);
         if (bloqueada && !esAdmin) {
           return res.status(409).json({

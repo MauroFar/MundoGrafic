@@ -13,6 +13,7 @@ interface AuthUser {
   apellido?: string | null;
   email: string;
   rol: string;
+  roles?: string[];
   [key: string]: unknown;
 }
 
@@ -48,6 +49,8 @@ export function persistSession(authResult: AuthResult): void {
 
   localStorage.setItem("token", token);
   localStorage.setItem("rol", user.rol ?? "");
+  const roles = Array.from(new Set([user.rol, ...(user.roles ?? [])].filter(Boolean)));
+  localStorage.setItem("roles", JSON.stringify(roles));
   localStorage.setItem("nombre", user.nombre ?? "");
   localStorage.setItem("apellido", user.apellido ?? "");
   localStorage.setItem("nombre_completo", nombreCompleto);

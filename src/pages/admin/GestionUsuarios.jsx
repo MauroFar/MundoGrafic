@@ -18,7 +18,7 @@ function GestionUsuarios() {
   const [areas, setAreas] = useState([]);
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({ email: '', nombre_usuario: '', nombre: '', apellido: '', rol: '', area_id: '', area_ids: [], password: '', password_confirmation: '', email_personal: '', celular: '', activo: true });
+  const [form, setForm] = useState({ email: '', nombre_usuario: '', nombre: '', apellido: '', rol: '', roles_adicionales: [], area_id: '', area_ids: [], password: '', password_confirmation: '', email_personal: '', celular: '', activo: true });
   const [editId, setEditId] = useState(null);
   const [showFirmaModal, setShowFirmaModal] = useState(false);
   const [showPermisosModal, setShowPermisosModal] = useState(false);
@@ -80,6 +80,7 @@ function GestionUsuarios() {
           (usuario.apellido || '').toLowerCase().includes(term) ||
           nombreCompleto(usuario).toLowerCase().includes(term) ||
           (usuario.rol || '').toLowerCase().includes(term) ||
+          (usuario.roles || []).join(' ').toLowerCase().includes(term) ||
           areaNombre.toLowerCase().includes(term)
         );
       });
@@ -92,6 +93,12 @@ function GestionUsuarios() {
     if (e.target.name === 'area_ids') {
       const selected = Array.from(e.target.selectedOptions).map((option) => option.value);
       setForm({ ...form, area_ids: selected });
+      return;
+    }
+
+    if (e.target.name === 'roles_adicionales') {
+      const selected = Array.from(e.target.selectedOptions).map((option) => option.value);
+      setForm({ ...form, roles_adicionales: selected });
       return;
     }
 
@@ -159,7 +166,7 @@ function GestionUsuarios() {
     });
     if (res.ok) {
       fetchUsuarios();
-      setForm({ email: '', nombre_usuario: '', nombre: '', apellido: '', rol: '', area_id: '', area_ids: [], password: '', password_confirmation: '', email_personal: '', celular: '', activo: true });
+      setForm({ email: '', nombre_usuario: '', nombre: '', apellido: '', rol: '', roles_adicionales: [], area_id: '', area_ids: [], password: '', password_confirmation: '', email_personal: '', celular: '', activo: true });
       setEditId(null);
       setShowForm(false);
     } else {
@@ -178,6 +185,9 @@ function GestionUsuarios() {
       nombre: usuario.nombre,
       apellido: usuario.apellido || '',
       rol: usuario.rol,
+      roles_adicionales: (usuario.rol_ids || [])
+        .filter((roleId) => Number(roleId) !== Number(usuario.rol_id))
+        .map(String),
       area_id: usuario.area_id || '',
       area_ids: (usuario.area_ids || []).filter((area) => Number(area) !== Number(usuario.area_id)).map(String),
       password: '',
@@ -276,7 +286,7 @@ function GestionUsuarios() {
 
   const resetForm = () => {
     setEditId(null);
-    setForm({ email: '', nombre_usuario: '', nombre: '', apellido: '', rol: '', area_id: '', area_ids: [], password: '', password_confirmation: '', email_personal: '', celular: '', activo: true });
+    setForm({ email: '', nombre_usuario: '', nombre: '', apellido: '', rol: '', roles_adicionales: [], area_id: '', area_ids: [], password: '', password_confirmation: '', email_personal: '', celular: '', activo: true });
   };
 
   const handleNuevoUsuario = () => {
@@ -439,6 +449,25 @@ function GestionUsuarios() {
             </div>
           </div>
           
+          <div>
+            <label htmlFor="roles_adicionales" className="block text-sm font-bold text-blue-900 mb-2">Roles Adicionales</label>
+            <select
+              id="roles_adicionales"
+              name="roles_adicionales"
+              multiple
+              value={form.roles_adicionales}
+              onChange={handleChange}
+              className="border border-gray-300 p-3 rounded-lg w-full min-h-[120px] focus:outline-none focus:ring-2 focus:ring-blue-400"
+            >
+              {roles
+                .filter((rol) => rol.nombre !== form.rol)
+                .map((rol) => (
+                  <option key={rol.id} value={rol.id}>{rol.nombre.charAt(0).toUpperCase() + rol.nombre.slice(1)}</option>
+                ))}
+            </select>
+            <p className="mt-1 text-xs text-gray-600">El rol principal se conserva para los flujos actuales. Mantén Ctrl o Cmd para seleccionar varios roles extra.</p>
+          </div>
+
           <div>
             <label htmlFor="area_id" className="block text-sm font-bold text-blue-900 mb-2">Área Principal *</label>
             <div className="flex gap-2">
@@ -621,7 +650,7 @@ function GestionUsuarios() {
                     )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900 capitalize">{u.rol}</div>
+                    <div className="text-sm text-gray-900 capitalize">{(u.roles || [u.rol]).join(', ')}</div>
                     <div className="text-sm text-gray-500">
                       {areas.find(a => a.id === u.area_id)?.nombre || 'Sin área'}
                       {Array.isArray(u.area_ids) && u.area_ids.length > 1 ? ` (+${u.area_ids.length - 1})` : ''}
@@ -666,7 +695,7 @@ function GestionUsuarios() {
                           <span className="text-[11px] mt-1 font-medium">Firma</span>
                         </button>
                       )}
-                      {puedeEliminar('usuarios') && u.rol !== "admin" && (
+                      {puedeEliminar('usuarios') && !(u.roles || [u.rol]).some((rol) => String(rol).toLowerCase() === 'admin') && (
                         <button
                           className="text-red-600 hover:text-red-900 transition-colors p-2 hover:bg-red-50 rounded flex flex-col items-center min-w-[64px]"
                           onClick={() => handleDelete(u.id)}
