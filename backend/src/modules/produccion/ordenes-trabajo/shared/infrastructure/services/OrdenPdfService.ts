@@ -380,7 +380,6 @@ export class OrdenPdfService {
 
         <div class="offset-details">
           <section class="offset-section offset-content">
-            <h3 class="offset-section-title">Contenido y formato</h3>
             ${renderField('Cantidad:', cantidadValue, 'cantidad-field', true)}
             <div class="offset-format-title">Paquetes × unidades</div>
             ${buildFormatoHtml('general') || '<div class="offset-empty-format"></div>'}
@@ -388,7 +387,6 @@ export class OrdenPdfService {
           </section>
 
           <section class="offset-section">
-            <h3 class="offset-section-title">Producción</h3>
             ${renderField('Orden de compra:', oc, '', true)}
             ${renderField('Lote:', lote, 'lote-field', true)}
             ${renderField('Fecha de elaboración:', fechaElaboracion, 'fecha-elaboracion-field', true)}
@@ -397,7 +395,6 @@ export class OrdenPdfService {
           </section>
 
           <section class="offset-section">
-            <h3 class="offset-section-title">Entrega</h3>
             ${renderField('Fecha de entrega:', fechaOffset, '', true)}
             ${renderField('Lugar de entrega:', lugarEntrega, '', true)}
             ${renderField('Ciudad:', ciudad, '', true)}
@@ -553,34 +550,51 @@ export class OrdenPdfService {
               object-fit: contain;
             }
             .offset-product {
-              display: grid;
-              grid-template-columns: 0.75fr 1.5fr;
+              display: flex;
+              flex-direction: column;
               align-items: center;
-              gap: 3mm;
-              flex: 0 0 14mm;
-              padding: 1.5mm 3mm;
+              justify-content: center;
+              gap: 0.5mm;
+              flex: 0 0 22mm;
+              padding: 0.8mm 3mm;
               border-bottom: 1px solid #cbd5e1;
             }
             .offset-client,
             .offset-product-name {
               display: flex;
               flex-direction: column;
+              align-items: center;
+              width: 100%;
               min-width: 0;
-              gap: 0.5mm;
+              max-width: 100%;
+              gap: 0.2mm;
+              text-align: center;
             }
             .offset-client strong {
+              display: block;
+              width: 100%;
+              max-width: 100%;
+              min-width: 0;
               color: #1e3a5f;
-              font-size: 23px;
-              overflow-wrap: anywhere;
+              font-size: 27px;
+              white-space: nowrap;
+              overflow-wrap: normal;
+              word-break: normal;
             }
             .offset-product-name {
               text-align: center;
             }
             .offset-product-name strong {
+              display: block;
+              width: 100%;
+              max-width: 100%;
+              min-width: 0;
               color: #123253;
-              font-size: 23px;
+              font-size: 30px;
               line-height: 1.1;
-              overflow-wrap: anywhere;
+              white-space: nowrap;
+              overflow-wrap: normal;
+              word-break: normal;
               text-transform: uppercase;
             }
             .offset-size {
@@ -606,17 +620,6 @@ export class OrdenPdfService {
               border: 1px solid #d5dfe8;
               border-radius: 1.5mm;
               background: #ffffff;
-            }
-            .offset-section-title {
-              flex: 0 0 auto;
-              margin: 0 0 0.5mm;
-              padding: 0 0 1mm;
-              border-bottom: 1px solid #cbd5e1;
-              color: #1e3a5f;
-              font-size: 10px;
-              font-weight: 800;
-              letter-spacing: 0.05em;
-              text-transform: uppercase;
             }
             .offset-section .field {
               display: flex;
@@ -1003,6 +1006,20 @@ export class OrdenPdfService {
         </head>
         <body>
           <div class="sheet">${generalEtiquetas}${miniEtiquetas}</div>
+          <script>
+            (() => {
+              const fitSingleLine = (element) => {
+                let fontSize = Number.parseFloat(window.getComputedStyle(element).fontSize);
+                element.style.fontSize = fontSize + 'px';
+                while (element.scrollWidth > element.clientWidth && fontSize > 4) {
+                  fontSize = Math.max(4, fontSize - 0.5);
+                  element.style.fontSize = fontSize + 'px';
+                }
+              };
+              document.querySelectorAll('.offset-label-pdf .offset-client strong, .offset-label-pdf .offset-product-name strong')
+                .forEach(fitSingleLine);
+            })();
+          </script>
         </body>
       </html>`;
   }
