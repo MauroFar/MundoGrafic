@@ -368,11 +368,11 @@ export class OrdenPdfService {
 
         <div class="offset-product">
           <div class="offset-client">
-            <span class="offset-header-title">Cliente</span>
+            <span class="offset-header-title">Cliente:</span>
             <strong>${cliente || '—'}</strong>
           </div>
           <div class="offset-product-name">
-            <span class="offset-header-title">Producto</span>
+            <span class="offset-header-title">Producto:</span>
             <strong>${producto || '—'}</strong>
             ${tamano ? `<span class="offset-size">${tamano}</span>` : ''}
           </div>
@@ -553,53 +553,63 @@ export class OrdenPdfService {
               display: flex;
               flex-direction: column;
               align-items: center;
-              justify-content: center;
-              gap: 0.5mm;
-              flex: 0 0 22mm;
-              padding: 0.8mm 3mm;
+              justify-content: space-evenly;
+              gap: 0;
+              flex: 0 0 17mm;
+              padding: 0.4mm 3mm;
               border-bottom: 1px solid #cbd5e1;
             }
             .offset-client,
             .offset-product-name {
               display: flex;
-              flex-direction: column;
-              align-items: center;
+              flex-direction: row;
+              align-items: baseline;
+              justify-content: center;
               width: 100%;
               min-width: 0;
               max-width: 100%;
-              gap: 0.2mm;
+              gap: 1.5mm;
               text-align: center;
+            }
+            .offset-client .offset-header-title,
+            .offset-product-name .offset-header-title {
+              flex: 0 0 auto;
+              white-space: nowrap;
             }
             .offset-client strong {
               display: block;
-              width: 100%;
-              max-width: 100%;
+              flex: 0 1 auto;
+              max-width: calc(100% - 20mm);
               min-width: 0;
               color: #1e3a5f;
-              font-size: 27px;
+              font-size: 26px;
               white-space: nowrap;
               overflow-wrap: normal;
               word-break: normal;
+              text-align: center;
             }
             .offset-product-name {
               text-align: center;
             }
             .offset-product-name strong {
               display: block;
-              width: 100%;
-              max-width: 100%;
+              flex: 0 1 auto;
+              max-width: calc(100% - 20mm);
               min-width: 0;
               color: #123253;
-              font-size: 30px;
+              font-size: 29px;
               line-height: 1.1;
               white-space: nowrap;
               overflow-wrap: normal;
               word-break: normal;
               text-transform: uppercase;
+              text-align: center;
             }
             .offset-size {
+              flex: 0 0 auto;
               color: #475569;
               font-size: 10px;
+              white-space: nowrap;
             }
             .offset-details {
               display: grid;
@@ -631,7 +641,6 @@ export class OrdenPdfService {
               min-height: 5.5mm;
               gap: 0.2mm;
               padding: 0.5mm 0.8mm;
-              border-bottom: 1px solid #e2e8f0;
             }
             .offset-section .title {
               color: #64748b;
