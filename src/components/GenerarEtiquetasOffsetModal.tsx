@@ -67,12 +67,43 @@ const getLocalDateValue = (date = new Date()) => {
   return localDate.toISOString().slice(0, 10);
 };
 
+const deriveOffsetLabelDates = (dateValue: string) => {
+  const match = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) {
+    return { fechaElaboracion: '', fechaCaducidad: '', lote: '' };
+  }
+
+  const [, yearValue, monthValue, dayValue] = match;
+  const year = Number(yearValue);
+  const month = Number(monthValue);
+  const day = Number(dayValue);
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsedDate.getUTCFullYear() !== year ||
+    parsedDate.getUTCMonth() !== month - 1 ||
+    parsedDate.getUTCDate() !== day
+  ) {
+    return { fechaElaboracion: '', fechaCaducidad: '', lote: '' };
+  }
+
+  const expiryYear = year + 1;
+  const expiryDay = Math.min(day, new Date(Date.UTC(expiryYear, month, 0)).getUTCDate());
+  const fechaCaducidad = `${expiryYear}-${monthValue}-${String(expiryDay).padStart(2, '0')}`;
+
+  return {
+    fechaElaboracion: dateValue,
+    fechaCaducidad,
+    lote: `MG${yearValue.slice(-2)}${monthValue}${dayValue}`,
+  };
+};
+
 const defaultEtiquetaForm = (orden: OrdenEtiqueta | null, producto?: any): EtiquetaFormData => {
   const productName = producto?.concepto || producto?.producto || producto?.descripcion || producto?.nombre || orden?.concepto || '';
   const cantidad = producto?.cantidad ?? producto?.unidades ?? producto?.cantidad_total ?? '';
-  const codigoCliente = producto?.cod_cliente || producto?.codigo_cliente || producto?.codigo || producto?.codigo_producto || '';
-  const loteProduccion = producto?.lote_produccion || producto?.lote || (orden as any)?.detalle?.lote_produccion || '';
+  const codigoProducto = producto?.codigo_producto || (orden as any)?.detalle?.codigo_producto || (orden as any)?.codigo_producto || '';
   const ordenCompra = (orden as any)?.orden_compra || '';
+  const fechaEntrega = orden?.fecha_entrega?.slice(0, 10) || getLocalDateValue();
+  const fechasDerivadas = deriveOffsetLabelDates(fechaEntrega);
 
   return {
     cliente: orden?.nombre_cliente || '',
@@ -87,11 +118,11 @@ const defaultEtiquetaForm = (orden: OrdenEtiqueta | null, producto?: any): Etiqu
     unidad1: '',
     unidad2: '',
     unidad3: '',
-    codigo: codigoCliente,
-    lote: loteProduccion,
-    fecha: orden?.fecha_entrega?.slice(0, 10) || getLocalDateValue(),
-    fechaElaboracion: '',
-    fechaCaducidad: '',
+    codigo: codigoProducto,
+    lote: fechasDerivadas.lote,
+    fecha: fechaEntrega,
+    fechaElaboracion: fechasDerivadas.fechaElaboracion,
+    fechaCaducidad: fechasDerivadas.fechaCaducidad,
     peso: '',
     lugarEntrega: '',
     ciudad: '',
@@ -165,6 +196,18 @@ const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ ord
   }), [form]);
 
   const updateField = (field: keyof EtiquetaFormData, value: string) => {
+    if (field === 'fecha') {
+      const fechasDerivadas = deriveOffsetLabelDates(value);
+      setForm((current) => ({
+        ...current,
+        fecha: value,
+        fechaElaboracion: fechasDerivadas.fechaElaboracion,
+        fechaCaducidad: fechasDerivadas.fechaCaducidad,
+        lote: fechasDerivadas.lote,
+      }));
+      return;
+    }
+
     setForm((current) => ({ ...current, [field]: value }));
   };
 
@@ -369,8 +412,8 @@ const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ ord
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {renderInput('Código', form.codigo, (value) => updateField('codigo', value))}
-          {renderInput('Lote', form.lote, (value) => updateField('lote', value))}
+          {renderInput('Código producto', form.codigo, (value) => updateField('codigo', value))}
+          {renderInput('Lote', form.lote, (value) => updateField('lote', value), undefined, 'text', undefined, true)}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -379,8 +422,8 @@ const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ ord
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {renderInput('Fecha de elaboración', form.fechaElaboracion, (value) => updateField('fechaElaboracion', value), undefined, 'date')}
-          {renderInput('Fecha de caducidad', form.fechaCaducidad, (value) => updateField('fechaCaducidad', value), undefined, 'date')}
+          {renderInput('Fecha de elaboración', form.fechaElaboracion, (value) => updateField('fechaElaboracion', value), undefined, 'date', undefined, true)}
+          {renderInput('Fecha de caducidad', form.fechaCaducidad, (value) => updateField('fechaCaducidad', value), undefined, 'date', undefined, true)}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

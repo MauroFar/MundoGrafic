@@ -249,7 +249,7 @@ export class OrdenPdfService {
     const fechaOffset = this.escapeHtml(formatLabelDate(payload?.fecha));
     const fechaElaboracion = this.escapeHtml(formatLabelDate(payload?.fechaElaboracion));
     const fechaCaducidad = this.escapeHtml(formatLabelDate(payload?.fechaCaducidad));
-    const peso = this.escapeHtml(payload?.peso ?? '');
+    const peso = this.escapeHtml(String(payload?.peso ?? '').trim());
     const lugarEntrega = this.escapeHtml(payload?.lugarEntrega ?? '');
     const ciudad = this.escapeHtml(payload?.ciudad ?? '');
 
@@ -328,7 +328,7 @@ export class OrdenPdfService {
         ? `
             <div class="right-stack">
               <div class="row">
-                ${renderField('Código:', codigo)}
+                ${renderField(isOffsetLabel ? 'Código producto:' : 'Código:', codigo)}
                 ${renderField('Lote:', lote)}
                 ${renderField('Fecha:', fecha)}
               </div>
@@ -337,12 +337,11 @@ export class OrdenPdfService {
         : `
             <div class="right-stack">
               <div class="row">
-                ${renderField('Código:', codigo)}
+                ${renderField(isOffsetLabel ? 'Código producto:' : 'Código:', codigo)}
                 ${renderField('Lote:', lote)}
                 ${renderField(isOffsetLabel ? 'Fecha de entrega:' : 'Fecha:', isOffsetLabel ? fechaOffset : fecha, '', isOffsetLabel)}
                 ${isOffsetLabel ? renderField('Fecha de elaboración:', fechaElaboracion, '', true) : ''}
                 ${isOffsetLabel ? renderField('Fecha de caducidad:', fechaCaducidad, '', true) : ''}
-                ${isOffsetLabel ? renderField('Peso:', peso, '', true) : ''}
                 ${isOffsetLabel ? '' : renderField('Lugar Entrega:', lugarEntrega)}
                 ${isOffsetLabel ? '' : renderField('Ciudad:', ciudad)}
               </div>
@@ -361,7 +360,7 @@ export class OrdenPdfService {
             <strong>${numeroOrden || '—'}</strong>
           </div>
           <div class="offset-header-field offset-code">
-            <span class="offset-header-title">Código</span>
+            <span class="offset-header-title">Código producto</span>
             <strong>${codigo || '—'}</strong>
           </div>
           <div class="offset-brand">${logo}</div>
@@ -391,10 +390,9 @@ export class OrdenPdfService {
           <section class="offset-section">
             <h3 class="offset-section-title">Producción</h3>
             ${renderField('Orden de compra:', oc, '', true)}
-            ${renderField('Lote:', lote, '', true)}
-            ${renderField('Fecha de elaboración:', fechaElaboracion, '', true)}
-            ${renderField('Fecha de caducidad:', fechaCaducidad, '', true)}
-            ${renderField('Peso:', peso, '', true)}
+            ${renderField('Lote:', lote, 'lote-field', true)}
+            ${renderField('Fecha de elaboración:', fechaElaboracion, 'fecha-elaboracion-field', true)}
+            ${renderField('Fecha de caducidad:', fechaCaducidad, 'fecha-caducidad-field', true)}
             ${ocFields}
           </section>
 
@@ -403,10 +401,11 @@ export class OrdenPdfService {
             ${renderField('Fecha de entrega:', fechaOffset, '', true)}
             ${renderField('Lugar de entrega:', lugarEntrega, '', true)}
             ${renderField('Ciudad:', ciudad, '', true)}
+            ${renderField('Peso:', peso)}
           </section>
         </div>
 
-        <div class="label-note"><strong>Nota:</strong> Mantener en un lugar seco y de ambiente controlado.</div>
+        <div class="label-note"><strong>DECLARACIÓN DE ALMACENAMIENTO:</strong> MANTENER EN UN LUGAR SECO Y DE AMBIENTE CONTROLADO.</div>
       `;
 
       const standardContent = `
@@ -571,7 +570,7 @@ export class OrdenPdfService {
             }
             .offset-client strong {
               color: #1e3a5f;
-              font-size: 20px;
+              font-size: 23px;
               overflow-wrap: anywhere;
             }
             .offset-product-name {
@@ -579,7 +578,7 @@ export class OrdenPdfService {
             }
             .offset-product-name strong {
               color: #123253;
-              font-size: 20px;
+              font-size: 23px;
               line-height: 1.1;
               overflow-wrap: anywhere;
               text-transform: uppercase;
@@ -590,7 +589,7 @@ export class OrdenPdfService {
             }
             .offset-details {
               display: grid;
-              grid-template-columns: 1.05fr 1fr 1.15fr;
+              grid-template-columns: 1fr 1.05fr 1fr;
               flex: 1;
               min-height: 0;
               gap: 2mm;
@@ -640,7 +639,7 @@ export class OrdenPdfService {
             }
             .offset-section .value {
               color: #161f2b;
-              font-size: 13px;
+              font-size: 20px;
               font-weight: 700;
               line-height: 1.15;
               overflow-wrap: anywhere;
@@ -649,9 +648,14 @@ export class OrdenPdfService {
             .offset-section .field.cantidad-field {
               min-height: 8mm;
             }
-            .offset-section .field.cantidad-field > .value {
+            .label.general.offset .offset-section .field.cantidad-field > .value {
               color: #123253;
-              font-size: 20px;
+              font-size: 30px;
+            }
+            .offset-section .field.lote-field > .value,
+            .offset-section .field.fecha-elaboracion-field > .value,
+            .offset-section .field.fecha-caducidad-field > .value {
+              font-size: 23px;
             }
             .offset-format-title {
               margin-top: 0.5mm;
@@ -697,10 +701,10 @@ export class OrdenPdfService {
               border-radius: 1mm;
               background: #f1f5f9;
               color: #1e3a5f;
-              font-size: 9px;
+              font-size: 12px;
             }
             .offset-box-number strong {
-              font-size: 12px;
+              font-size: 15px;
             }
             .label-note {
               display: flex;
