@@ -12,6 +12,87 @@ import ItemEditorModal from './ItemEditorModal';
 import CotizadorDigital from '../produccion/CotizadorDigital';
 import { currentUserHasRole, getCurrentUserId } from '../../lib/userRoles';
 
+const crearPlantillaDetalle = () => [
+  '<div><br></div>',
+  '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">IMPRESIÓN :</span>&nbsp;</div>',
+  '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">MATERIAL :</span>&nbsp;</div>',
+  '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">TERMINADO :</span>&nbsp;</div>',
+  '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">TAMAÑO :</span>&nbsp;</div>',
+].join('');
+
+const normalizarEtiquetaDetalle = (valor) => String(valor || '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/\s*:\s*$/, '')
+  .trim()
+  .toUpperCase();
+
+const obtenerValoresDetalleCotizador = (snapshot) => {
+  const itemsIncluidos = (items) => (Array.isArray(items) ? items : [])
+    .filter((item) => item?.incluido !== false && item?.nombre)
+    .map((item) => String(item.nombre).trim())
+    .filter(Boolean);
+  const procesos = Array.isArray(snapshot?.procesos) ? snapshot.procesos : [];
+  const medidas = snapshot?.cabida?.medidas || {};
+  const ancho = Number(medidas.anchoEtiqueta);
+  const alto = Number(medidas.altoEtiqueta);
+  const tamano = Number.isFinite(ancho) && ancho > 0 && Number.isFinite(alto) && alto > 0
+    ? `${ancho} x ${alto} cm`
+    : '';
+
+  return {
+    'IMPRESIÓN': procesos
+      .filter((item) => item?.incluido !== false && item?.categoria === 'impresion')
+      .map((item) => String(item.nombre || '').trim())
+      .filter(Boolean)
+      .join(', '),
+    MATERIAL: itemsIncluidos(snapshot?.materiales).join(', '),
+    TERMINADO: procesos
+      .filter((item) => item?.incluido !== false && item?.categoria === 'terminado')
+      .map((item) => String(item.nombre || '').trim())
+      .filter(Boolean)
+      .join(', '),
+    'TAMAÑO': tamano,
+  };
+};
+
+const actualizarDetalleConCotizador = (detalle, snapshot) => {
+  const parser = new DOMParser();
+  const documento = parser.parseFromString(detalle || crearPlantillaDetalle(), 'text/html');
+  const valores = obtenerValoresDetalleCotizador(snapshot);
+
+  Object.entries(valores).forEach(([etiqueta, valor]) => {
+    const coincidencias = [...documento.querySelectorAll('span[contenteditable="false"]')]
+      .filter((span) => normalizarEtiquetaDetalle(span.textContent) === normalizarEtiquetaDetalle(etiqueta));
+    const etiquetas = coincidencias.length > 0 ? coincidencias : [null];
+
+    etiquetas.forEach((spanExistente) => {
+      const linea = spanExistente?.parentElement || documento.createElement('div');
+      const etiquetaSpan = spanExistente || documento.createElement('span');
+
+      if (!spanExistente) {
+        etiquetaSpan.setAttribute('contenteditable', 'false');
+        etiquetaSpan.style.fontWeight = '700';
+        etiquetaSpan.style.whiteSpace = 'nowrap';
+        etiquetaSpan.textContent = `${etiqueta} :`;
+        documento.body.appendChild(linea);
+      }
+
+      linea.replaceChildren(etiquetaSpan, documento.createTextNode(valor ? ` ${valor}` : '\u00a0'));
+    });
+  });
+
+  return documento.body.innerHTML;
+};
+
+const crearDetalleInicialConCotizador = (titulo, snapshot) => {
+  const documento = new DOMParser().parseFromString(crearPlantillaDetalle(), 'text/html');
+  const lineaTitulo = documento.createElement('div');
+  lineaTitulo.textContent = titulo;
+  documento.body.insertBefore(lineaTitulo, documento.body.firstChild);
+  return actualizarDetalleConCotizador(documento.body.innerHTML, snapshot);
+};
+
 function CotizacionesCrear() {
   const { id } = useParams();
   const location = useLocation();
@@ -430,7 +511,10 @@ function CotizacionesCrear() {
 
     const nuevaFila = {
       cantidad: String(cotizadorData.cantidad || 1),
-      detalle: cotizadorData.detalle || 'Cotizador digital',
+      detalle: crearDetalleInicialConCotizador(
+        cotizadorData.detalle || 'Cotizador digital',
+        cotizadorData.cotizador_digital,
+      ),
       valor_unitario: normalizarDecimalInput(cotizadorData.valor_unitario || 0),
       valor_total: Number(cotizadorData.valor_total || 0),
       usa_escalas: false,
@@ -1205,19 +1289,11 @@ function CotizacionesCrear() {
 
   // Función para agregar una nueva fila
   const agregarFila = () => {
-    // Texto HTML inicial para el detalle, con títulos en negrita — cada línea en su propio div para evitar reflow
-    const detalleInicial = [
-      '<div><br></div>',
-      '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">IMPRESIÓN :</span>&nbsp;</div>',
-      '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">MATERIAL :</span>&nbsp;</div>',
-      '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">TERMINADO :</span>&nbsp;</div>',
-      '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">TAMAÑO :</span>&nbsp;</div>',
-    ].join('');
     const nuevasFilas = [
       ...filas,
       {
         cantidad: '1',
-        detalle: detalleInicial,
+        detalle: crearPlantillaDetalle(),
         valor_unitario: '',
         valor_total: 0,
         usa_escalas: false,
@@ -1263,15 +1339,26 @@ function CotizacionesCrear() {
     if (filaCotizador === null || filaCotizador === undefined) return;
 
     const nuevasFilas = [...filas];
+    const detalleActualizado = actualizarDetalleConCotizador(
+      nuevasFilas[filaCotizador]?.detalle,
+      cotizador_digital,
+    );
     nuevasFilas[filaCotizador] = {
       ...nuevasFilas[filaCotizador],
       cantidad: String(cantidad || 1),
+      detalle: detalleActualizado,
       valor_unitario: normalizarDecimalInput(valor_unitario),
       valor_total: Number(valor_total || 0),
       usa_escalas: false,
       escalas: [],
       cotizador_digital: cotizador_digital || null,
     };
+
+    const editorDetalle = textareaRefs.current[filaCotizador];
+    if (editorDetalle) {
+      editorDetalle.innerHTML = detalleActualizado;
+      autoResizeDetalleEditor(editorDetalle);
+    }
 
     setFilas(nuevasFilas);
     calcularTotales(nuevasFilas);

@@ -31,7 +31,7 @@ const MARGEN_MINIMO = 30;
 
 const emptyTipoProducto = { nombre: '', activo: true };
 const emptyMaterial = { nombre: '', unidad: 'Metro', tipo_cobro: 'metro', costo_unitario: '', estado: 'Activo', orden: 9999, tipo_producto_ids: [] };
-const emptyProceso = { nombre: '', tipo_cobro: 'metro', precio: '', estado: 'Activo', orden: 9999, tipo_producto_ids: [] };
+const emptyProceso = { nombre: '', categoria: '', tipo_cobro: 'metro', precio: '', estado: 'Activo', orden: 9999, tipo_producto_ids: [] };
 const emptyOperativo = { concepto: '', tipo_cobro: 'metro', costo_fijo: '', estado: 'Activo', orden: 9999, tipo_producto_ids: [] };
 const emptyMargen = { nombre: '', porcentaje: '', activo: true, orden: 1 };
 const emptyPlazo = { nombre: '', dias: '', recargo_porcentaje: '', activo: true, orden: 1 };
@@ -241,6 +241,7 @@ const ParametrosCostos = () => {
         reordered.map((item) =>
           actualizarProcesoDigital(item.id, {
             nombre: item.nombre,
+            categoria: item.categoria,
             tipo_cobro: item.tipo_cobro,
             tipo_producto_ids: item.tipo_producto_ids || [],
             precio: Number(item.precio || 0),
@@ -327,7 +328,7 @@ const ParametrosCostos = () => {
 
   const handleProcesoSubmit = async (e) => {
     e.preventDefault();
-    if (!procesoForm.nombre.trim()) return;
+    if (!procesoForm.nombre.trim() || !procesoForm.categoria) return;
 
     abrirConfirmacion({
       title: procesoEditId ? 'Actualizar proceso' : 'Agregar proceso',
@@ -340,6 +341,7 @@ const ParametrosCostos = () => {
           if (procesoEditId) {
             const updated = await actualizarProcesoDigital(Number(procesoEditId), {
               nombre: procesoForm.nombre,
+              categoria: procesoForm.categoria,
               tipo_cobro: procesoForm.tipo_cobro,
               tipo_producto_ids: procesoForm.tipo_producto_ids,
               precio: Number(procesoForm.precio),
@@ -351,6 +353,7 @@ const ParametrosCostos = () => {
           } else {
             const created = await crearProcesoDigital({
               nombre: procesoForm.nombre,
+              categoria: procesoForm.categoria,
               tipo_cobro: procesoForm.tipo_cobro,
               tipo_producto_ids: procesoForm.tipo_producto_ids,
               precio: Number(procesoForm.precio),
@@ -848,6 +851,20 @@ const ParametrosCostos = () => {
           </div>
 
           <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Campo del detalle de cotización</label>
+            <select
+              value={procesoForm.categoria}
+              onChange={(e) => setProcesoForm({ ...procesoForm, categoria: e.target.value })}
+              required
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="">Selecciona el campo</option>
+              <option value="impresion">Impresión</option>
+              <option value="terminado">Terminado</option>
+            </select>
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de cobro</label>
             <select
               value={procesoForm.tipo_cobro}
@@ -950,6 +967,7 @@ const ParametrosCostos = () => {
             <thead className="bg-slate-50 text-left">
               <tr>
                 <th className="px-4 py-3 font-semibold text-slate-700">Nombre</th>
+                <th className="px-4 py-3 font-semibold text-slate-700">Campo en cotización</th>
                 <th className="px-4 py-3 font-semibold text-slate-700">Tipo</th>
                 <th className="px-4 py-3 font-semibold text-slate-700">Precio</th>
                 <th className="px-4 py-3 font-semibold text-slate-700">Orden</th>
@@ -975,6 +993,9 @@ const ParametrosCostos = () => {
                   className="border-t border-slate-200 cursor-move hover:bg-emerald-50"
                 >
                   <td className="px-4 py-3 text-gray-800">{item.nombre}</td>
+                  <td className="px-4 py-3 text-gray-700">
+                    {item.categoria === 'impresion' ? 'Impresión' : item.categoria === 'terminado' ? 'Terminado' : 'Sin clasificar'}
+                  </td>
                   <td className="px-4 py-3 text-gray-700">{item.tipo_cobro}</td>
                   <td className="px-4 py-3 text-gray-700">${Number(item.precio).toFixed(2)}</td>
                   <td className="px-4 py-3 text-gray-700">{Number(item.orden ?? 9999)}</td>
@@ -991,6 +1012,7 @@ const ParametrosCostos = () => {
                           setProcesoEditId(item.id);
                           setProcesoForm({
                             nombre: item.nombre,
+                            categoria: item.categoria || '',
                             tipo_cobro: item.tipo_cobro,
                             tipo_producto_ids: item.tipo_producto_ids || [],
                             precio: item.precio,

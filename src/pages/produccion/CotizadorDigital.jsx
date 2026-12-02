@@ -93,6 +93,7 @@ const restaurarCatalogoDesdeSnapshot = (catalogo, itemsGuardados, campoNombre, c
       costo_unitario: valorBase,
       precio: valorBase,
       costo_fijo: valorBase,
+      categoria: guardado.categoria ?? item.categoria ?? null,
       tipo_cobro: guardado.tipo_cobro || item.tipo_cobro,
       tipo_producto_ids: [...new Set([...(item.tipo_producto_ids || []).map(Number), tipoProductoId])],
     };
@@ -108,6 +109,7 @@ const restaurarCatalogoDesdeSnapshot = (catalogo, itemsGuardados, campoNombre, c
       costo_unitario: valorBase,
       precio: valorBase,
       costo_fijo: valorBase,
+      categoria: guardado.categoria ?? null,
       tipo_cobro: guardado.tipo_cobro || 'metro',
       tipo_producto_ids: [tipoProductoId],
       estado: 'Activo',
@@ -550,6 +552,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
     procesos: procesosDelProducto.map((item) => ({
       id: item.id,
       nombre: item.nombre,
+      categoria: item.categoria || null,
       tipo_cobro: item.tipo_cobro || 'metro',
       valor_base: obtenerValorBaseItem(item),
       incluido: selecciones.procesos[item.id] !== false,
@@ -621,6 +624,17 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
   };
 
   const handleApplyCotizador = () => {
+    const procesosSinCategoria = procesosIncluidos.filter(
+      (item) => !['impresion', 'terminado'].includes(String(item.categoria || '').toLowerCase()),
+    );
+    if (procesosSinCategoria.length > 0) {
+      setWarningModal({
+        isOpen: true,
+        message: `Clasifica estos procesos en Administración > Parámetros de costos antes de aplicar: ${procesosSinCategoria.map((item) => item.nombre).join(', ')}.`,
+      });
+      return;
+    }
+
     const cantidadAplicar = Number(cantidad || 0);
     const cantidadFinal = cantidadAplicar > 0 ? cantidadAplicar : 1;
     const valorUnitarioAplicado = roundNumber(valorUnitarioConCredito || 0, 4);
@@ -997,6 +1011,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
                           <span className="sr-only">Incluir</span>
                         </th>
                         <th className="px-4 py-3 font-semibold text-slate-700">Proceso</th>
+                        <th className="px-4 py-3 font-semibold text-slate-700">Campo en detalle</th>
                         <th className="px-4 py-3 font-semibold text-slate-700">Cobro</th>
                         <th className="px-4 py-3 font-semibold text-slate-700">Precio</th>
                         <th className="px-4 py-3 font-semibold text-slate-700">Total</th>
@@ -1005,7 +1020,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
                     <tbody>
                       {procesosDelProducto.length === 0 ? (
                         <tr>
-                          <td colSpan="5" className="px-4 py-6 text-center text-slate-500">
+                          <td colSpan="6" className="px-4 py-6 text-center text-slate-500">
                             No hay procesos relacionados a este producto.
                           </td>
                         </tr>
@@ -1021,6 +1036,13 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
                               />
                             </td>
                             <td className="px-4 py-3 text-slate-800">{item.nombre}</td>
+                            <td className="px-4 py-3 text-slate-700">
+                              {item.categoria === 'impresion'
+                                ? 'Impresión'
+                                : item.categoria === 'terminado'
+                                  ? 'Terminado'
+                                  : 'Sin clasificar'}
+                            </td>
                             <td className="px-4 py-3 text-slate-700">{getTipoCobroLabel(item.tipo_cobro)}</td>
                             <td className="px-4 py-3 text-slate-700">{formatMoney(item.precio)}</td>
                             <td className="px-4 py-3 font-semibold text-slate-800">{formatMoney(calcularValorItem(item, metrosParaCostos))}</td>
