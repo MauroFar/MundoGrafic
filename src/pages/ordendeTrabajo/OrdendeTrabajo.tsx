@@ -759,16 +759,18 @@ const OrdendeTrabajoEditar: React.FC = () => {
     }));
   };
 
-  // Calcula cantidad de pliegos = ceil(cantidad / cabida de corte)
+  // Calcula pliegos grandes necesarios según los ejemplares que produce cada uno.
   useEffect(() => {
     const cant = parseFloat(String(cantidad).replace(/[^0-9.,]/g, '').replace(',', '.')) || 0;
     const cabida = parseFloat(cabidaCorte.replace(',', '.')) || 0;
-    if (cant > 0 && cabida > 0) {
-      setCantidadPliegosCompra(Math.ceil(cant / cabida).toString());
+    const cabidaImpresion = parseFloat(cabidaImpFormato.replace(',', '.')) || 0;
+    const ejemplaresPorPliegoGrande = cabida * cabidaImpresion;
+    if (cant > 0 && ejemplaresPorPliegoGrande > 0) {
+      setCantidadPliegosCompra(Math.ceil(cant / ejemplaresPorPliegoGrande).toString());
     } else {
       setCantidadPliegosCompra('');
     }
-  }, [cantidad, cabidaCorte]);
+  }, [cantidad, cabidaCorte, cabidaImpFormato]);
 
   // Calcula pliegos a cortar = cantidad de pliegos + exceso
   useEffect(() => {
