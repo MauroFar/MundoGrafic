@@ -3653,6 +3653,7 @@ function CotizacionesCrear() {
         {showCotizadorModal && (
           <CotizadorDigital
             isModal={true}
+            initialData={filaCotizador === null ? null : filas[filaCotizador]?.cotizador_digital || null}
             onApply={aplicarCotizadorAFila}
             onClose={() => {
               setShowCotizadorModal(false);
