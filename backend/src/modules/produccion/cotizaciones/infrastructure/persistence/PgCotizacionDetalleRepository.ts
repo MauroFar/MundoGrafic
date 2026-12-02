@@ -81,6 +81,21 @@ export class PgCotizacionDetalleRepository implements CotizacionDetalleRepositor
     return imagenesResult.rows;
   }
 
+  private async guardarCotizadorDigital(detalleId: number, datos: unknown) {
+    if (datos === undefined || datos === null) return;
+    if (typeof datos !== "object" || Array.isArray(datos)) {
+      throw new Error("Los datos del cotizador digital deben ser un objeto");
+    }
+
+    await this.client.query(
+      `
+        INSERT INTO detalle_cotizacion_cotizador_digital (detalle_cotizacion_id, datos)
+        VALUES ($1, $2)
+      `,
+      [detalleId, JSON.stringify(datos)],
+    );
+  }
+
   private async enriquecerDetalle(detalle: any) {
     const [imagenes, escalas] = await Promise.all([
       this.obtenerImagenesDetalle(detalle.id),
@@ -97,19 +112,22 @@ export class PgCotizacionDetalleRepository implements CotizacionDetalleRepositor
   async getDetallesByCotizacionId(cotizacionId: number): Promise<any[]> {
     const query = `
       SELECT
-        id,
-        cotizacion_id,
-        cantidad,
-        detalle,
-        valor_unitario,
-        valor_total,
-        usa_escalas,
-        alineacion_imagenes,
-        posicion_imagen,
-        texto_negrita
+        detalle_cotizacion.id,
+        detalle_cotizacion.cotizacion_id,
+        detalle_cotizacion.cantidad,
+        detalle_cotizacion.detalle,
+        detalle_cotizacion.valor_unitario,
+        detalle_cotizacion.valor_total,
+        detalle_cotizacion.usa_escalas,
+        detalle_cotizacion.alineacion_imagenes,
+        detalle_cotizacion.posicion_imagen,
+        detalle_cotizacion.texto_negrita,
+        cotizador_digital.datos AS cotizador_digital
       FROM detalle_cotizacion
-      WHERE cotizacion_id = $1
-      ORDER BY id ASC
+      LEFT JOIN detalle_cotizacion_cotizador_digital AS cotizador_digital
+        ON cotizador_digital.detalle_cotizacion_id = detalle_cotizacion.id
+      WHERE detalle_cotizacion.cotizacion_id = $1
+      ORDER BY detalle_cotizacion.id ASC
     `;
 
     const result = await this.client.query(query, [cotizacionId]);
@@ -123,6 +141,10 @@ export class PgCotizacionDetalleRepository implements CotizacionDetalleRepositor
 
     if (!input.cotizacion_id || !input.detalle) {
       throw new Error("Faltan datos requeridos o son inválidos");
+    }
+    if (input.cotizador_digital !== undefined && input.cotizador_digital !== null
+      && (typeof input.cotizador_digital !== "object" || Array.isArray(input.cotizador_digital))) {
+      throw new Error("Los datos del cotizador digital deben ser un objeto");
     }
 
     if (usaEscalas && escalasNormalizadas.length === 0) {
@@ -156,6 +178,8 @@ export class PgCotizacionDetalleRepository implements CotizacionDetalleRepositor
 
     const detalleInsertado = result.rows[0];
     const detalleId = detalleInsertado.id;
+
+    await this.guardarCotizadorDigital(detalleId, input.cotizador_digital);
 
     if (usaEscalas && escalasNormalizadas.length > 0) {
       const escalaQuery = `
@@ -193,7 +217,10 @@ export class PgCotizacionDetalleRepository implements CotizacionDetalleRepositor
       }
     }
 
-    return this.enriquecerDetalle(detalleInsertado);
+    return this.enriquecerDetalle({
+      ...detalleInsertado,
+      cotizador_digital: input.cotizador_digital ?? null,
+    });
   }
 
   async replaceDetalles(input: ReplaceCotizacionDetallesInput): Promise<any[]> {
@@ -201,6 +228,11 @@ export class PgCotizacionDetalleRepository implements CotizacionDetalleRepositor
 
     if (!Array.isArray(detalles)) {
       throw new Error("Se requiere un array de detalles válido");
+    }
+    if (detalles.some((detalle) => detalle?.cotizador_digital !== undefined
+      && detalle?.cotizador_digital !== null
+      && (typeof detalle.cotizador_digital !== "object" || Array.isArray(detalle.cotizador_digital)))) {
+      throw new Error("Los datos del cotizador digital deben ser un objeto");
     }
 
     await this.client.query("DELETE FROM detalle_cotizacion WHERE cotizacion_id = $1", [cotizacionId]);
@@ -246,6 +278,8 @@ export class PgCotizacionDetalleRepository implements CotizacionDetalleRepositor
       const detalleInsertado = insertResult.rows[0];
       const detalleId = detalleInsertado.id;
 
+      await this.guardarCotizadorDigital(detalleId, detalle?.cotizador_digital);
+
       if (usaEscalas && escalasNormalizadas.length > 0) {
         const escalaQuery = `
           INSERT INTO detalle_cotizacion_escalas (detalle_cotizacion_id, cantidad, valor_unitario, valor_total, orden)
@@ -282,7 +316,10 @@ export class PgCotizacionDetalleRepository implements CotizacionDetalleRepositor
         }
       }
 
-      resultadosDetalles.push(await this.enriquecerDetalle(detalleInsertado));
+      resultadosDetalles.push(await this.enriquecerDetalle({
+        ...detalleInsertado,
+        cotizador_digital: detalle?.cotizador_digital ?? null,
+      }));
     }
 
     return resultadosDetalles;

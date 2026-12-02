@@ -52,10 +52,12 @@ const getTipoCobroLabel = (tipo) => {
   }
 };
 
+const obtenerValorBaseItem = (item) =>
+  toNumber(item?.costo_unitario ?? item?.precio ?? item?.costo_fijo ?? 0);
+
 const calcularValorItem = (item, metros) => {
   const tipo = (item?.tipo_cobro || 'metro').toLowerCase();
-  const valorBase =
-    toNumber(item?.costo_unitario ?? item?.precio ?? item?.costo_fijo ?? 0);
+  const valorBase = obtenerValorBaseItem(item);
 
   if (tipo === 'fijo') return valorBase;
   if (tipo === 'millar') return valorBase * (toNumber(metros) / 1000);
@@ -329,6 +331,68 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
   const valorUnitarioConCredito = cantidadNumero > 0 ? roundNumber(precioTotalConCredito / cantidadNumero, 4) : 0;
   const totalFinal = precioTotalConCredito;
 
+  const crearDatosCotizadorDigital = (cantidadCotizada, valorUnitarioCotizado, totalCotizado) => ({
+    version: 1,
+    producto: {
+      id: productoIdSeleccionado || null,
+      nombre: tiposProducto.find((item) => Number(item.id) === productoIdSeleccionado)?.nombre || 'Cotizador digital',
+    },
+    cantidad: cantidadCotizada,
+    cabida: {
+      medidas: Object.fromEntries(
+        Object.entries(cabidaInputs).map(([key, value]) => [key, Number(value || 0)]),
+      ),
+      metros_excedente: Number(metrosExcedenteManual || 0),
+      calculo: cabidaCalculada,
+    },
+    materiales: materialesDelProducto.map((item) => ({
+      id: item.id,
+      nombre: item.nombre,
+      tipo_cobro: item.tipo_cobro || 'metro',
+      valor_base: obtenerValorBaseItem(item),
+      incluido: selecciones.materiales[item.id] !== false,
+      total: roundNumber(calcularValorItem(item, metrosParaCostos), 4),
+    })),
+    procesos: procesosDelProducto.map((item) => ({
+      id: item.id,
+      nombre: item.nombre,
+      tipo_cobro: item.tipo_cobro || 'metro',
+      valor_base: obtenerValorBaseItem(item),
+      incluido: selecciones.procesos[item.id] !== false,
+      total: roundNumber(calcularValorItem(item, metrosParaCostos), 4),
+    })),
+    costos_operativos: operativosDelProducto.map((item) => ({
+      id: item.id,
+      nombre: item.concepto,
+      tipo_cobro: item.tipo_cobro || 'metro',
+      valor_base: obtenerValorBaseItem(item),
+      incluido: selecciones.operativos[item.id] !== false,
+      total: roundNumber(calcularValorItem(item, metrosParaCostos), 4),
+    })),
+    resumen: {
+      subtotal_materiales: roundNumber(materialTotal, 4),
+      subtotal_procesos: roundNumber(procesoTotal, 4),
+      subtotal_costos_operativos: roundNumber(operativoTotal, 4),
+      subtotal: roundNumber(subtotal, 4),
+      margen: {
+        id: margenSeleccionado?.id ?? null,
+        nombre: margenSeleccionado?.nombre || 'Margen base',
+        porcentaje: margenActivo,
+        valor: roundNumber(margenCalculado, 4),
+      },
+      subtotal_con_margen: roundNumber(subtotalConMargen, 4),
+      credito: {
+        id: plazoSeleccionado?.id ?? null,
+        nombre: plazoSeleccionado?.nombre || 'Contado',
+        dias: Number(diasCredito || 0),
+        recargo_porcentaje: recargoCredito,
+        valor: roundNumber(totalFinal - subtotalConMargen, 2),
+      },
+      total: totalCotizado,
+      valor_unitario: valorUnitarioCotizado,
+    },
+  });
+
   const opcionesPago = useMemo(() => {
     const base = [{
       id: 'contado',
@@ -367,17 +431,23 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
     const cantidadFinal = cantidadAplicar > 0 ? cantidadAplicar : 1;
     const valorUnitarioAplicado = roundNumber(valorUnitarioConCredito || 0, 4);
     const totalAplicado = roundNumber(cantidadFinal * valorUnitarioAplicado, 2);
+    const cotizadorDigital = crearDatosCotizadorDigital(
+      cantidadFinal,
+      valorUnitarioAplicado,
+      totalAplicado,
+    );
 
     if (typeof onApply === 'function') {
       onApply({
         cantidad: cantidadFinal,
         valor_unitario: valorUnitarioAplicado,
         valor_total: totalAplicado,
+        cotizador_digital: cotizadorDigital,
       });
       return;
     }
 
-    const productoNombre = tiposProducto.find((item) => Number(item.id) === productoIdSeleccionado)?.nombre || 'Cotizador digital';
+    const productoNombre = cotizadorDigital.producto.nombre;
     navigate('/cotizaciones/crear', {
       state: {
         cotizadorData: {
@@ -386,6 +456,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
           valor_total: totalAplicado,
           detalle: `Cotizador digital - ${productoNombre}`,
           tipo: 'Cotizador digital',
+          cotizador_digital: cotizadorDigital,
         },
       },
     });

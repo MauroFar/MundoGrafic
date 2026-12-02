@@ -12,6 +12,8 @@ export interface DetalleEscalaInput {
   orden?: number;
 }
 
+export type CotizadorDigitalSnapshot = Record<string, unknown>;
+
 export interface CreateCotizacionDetalleInput {
   cotizacion_id: number;
   cantidad?: number | string;
@@ -24,6 +26,7 @@ export interface CreateCotizacionDetalleInput {
   texto_negrita?: boolean;
   usa_escalas?: boolean;
   escalas?: DetalleEscalaInput[];
+  cotizador_digital?: CotizadorDigitalSnapshot | null;
 }
 
 export interface ReplaceCotizacionDetallesInput {

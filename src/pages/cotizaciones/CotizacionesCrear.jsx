@@ -422,6 +422,7 @@ function CotizacionesCrear() {
       valor_total: cotizadorData.valor_total || 0,
       detalle: cotizadorData.detalle || 'Cotizador digital',
       tipo: cotizadorData.tipo || 'Cotizador digital',
+      cotizador_digital: cotizadorData.cotizador_digital || null,
     });
 
     if (cotizadorRequestRef.current === signature) return;
@@ -440,6 +441,7 @@ function CotizacionesCrear() {
       texto_negrita: false,
       tipo_trabajo: cotizadorData.tipo || 'Cotizador digital',
       descripcion_trabajo: cotizadorData.detalle || 'Cotizador digital',
+      cotizador_digital: cotizadorData.cotizador_digital || null,
     };
 
     setFilas((prev) => {
@@ -636,7 +638,8 @@ function CotizacionesCrear() {
             imagenes: imagenes,
             alineacion_imagenes: detalle.alineacion_imagenes || 'horizontal',
             posicion_imagen: detalle.posicion_imagen || 'abajo',
-            texto_negrita: detalle.texto_negrita || false
+            texto_negrita: detalle.texto_negrita || false,
+            cotizador_digital: detalle.cotizador_digital || null,
           };
         });
 
@@ -955,6 +958,7 @@ function CotizacionesCrear() {
         })).filter((escala) => escala.cantidad > 0 || escala.valor_unitario > 0 || escala.valor_total > 0),
         alineacion_imagenes: fila.alineacion_imagenes || 'horizontal',
         posicion_imagen: fila.posicion_imagen || 'abajo',
+        cotizador_digital: fila.cotizador_digital || null,
         imagenes: (fila.imagenes && Array.isArray(fila.imagenes)) 
           ? fila.imagenes.map(img => ({
               imagen_ruta: img.imagen_ruta,
@@ -1016,7 +1020,8 @@ function CotizacionesCrear() {
           imagenes: fila.imagenes,
           posicion_imagen: fila.posicion_imagen,
           texto_negrita: fila.texto_negrita,
-          alineacion_imagenes: fila.alineacion_imagenes
+          alineacion_imagenes: fila.alineacion_imagenes,
+          cotizador_digital: fila.cotizador_digital || null,
         }));
 
         const detallesResponse = await fetch(`${apiUrl}/api/cotizacionesDetalles/${id}`, {
@@ -1254,7 +1259,7 @@ function CotizacionesCrear() {
     setShowCotizadorModal(true);
   };
 
-  const aplicarCotizadorAFila = ({ cantidad, valor_unitario, valor_total }) => {
+  const aplicarCotizadorAFila = ({ cantidad, valor_unitario, valor_total, cotizador_digital }) => {
     if (filaCotizador === null || filaCotizador === undefined) return;
 
     const nuevasFilas = [...filas];
@@ -1265,6 +1270,7 @@ function CotizacionesCrear() {
       valor_total: Number(valor_total || 0),
       usa_escalas: false,
       escalas: [],
+      cotizador_digital: cotizador_digital || null,
     };
 
     setFilas(nuevasFilas);
@@ -1743,6 +1749,7 @@ function CotizacionesCrear() {
         alineacion_imagenes: fila.alineacion_imagenes || 'horizontal',
         posicion_imagen: fila.posicion_imagen || 'abajo',
         texto_negrita: fila.texto_negrita || false,
+        cotizador_digital: fila.cotizador_digital || null,
         imagenes: (fila.imagenes && Array.isArray(fila.imagenes)) 
           ? fila.imagenes.map(img => ({
               imagen_ruta: img.imagen_ruta,
@@ -1943,7 +1950,8 @@ function CotizacionesCrear() {
           alineacion_imagenes: fila.alineacion_imagenes,
           posicion_imagen: fila.posicion_imagen || 'abajo',
           texto_negrita: fila.texto_negrita || false,
-          imagenes: fila.imagenes
+          imagenes: fila.imagenes,
+          cotizador_digital: fila.cotizador_digital || null,
         };
 
         const responseDetalle = await fetch(`${apiUrl}/api/cotizacionesDetalles`, {
