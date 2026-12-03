@@ -10,6 +10,88 @@ import { FaSave, FaEye, FaTimes, FaCalculator } from "react-icons/fa";
 import { generarVistaPreviaPDF } from '../../services/cotizacionPreviewService';
 import ItemEditorModal from './ItemEditorModal';
 import CotizadorDigital from '../produccion/CotizadorDigital';
+import { currentUserHasRole, getCurrentUserId } from '../../lib/userRoles';
+
+const crearPlantillaDetalle = () => [
+  '<div><br></div>',
+  '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">IMPRESIÓN :</span>&nbsp;</div>',
+  '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">MATERIAL :</span>&nbsp;</div>',
+  '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">TERMINADO :</span>&nbsp;</div>',
+  '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">TAMAÑO :</span>&nbsp;</div>',
+].join('');
+
+const normalizarEtiquetaDetalle = (valor) => String(valor || '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/\s*:\s*$/, '')
+  .trim()
+  .toUpperCase();
+
+const obtenerValoresDetalleCotizador = (snapshot) => {
+  const itemsIncluidos = (items) => (Array.isArray(items) ? items : [])
+    .filter((item) => item?.incluido !== false && item?.nombre)
+    .map((item) => String(item.nombre).trim())
+    .filter(Boolean);
+  const procesos = Array.isArray(snapshot?.procesos) ? snapshot.procesos : [];
+  const medidas = snapshot?.cabida?.medidas || {};
+  const ancho = Number(medidas.anchoEtiqueta);
+  const alto = Number(medidas.altoEtiqueta);
+  const tamano = Number.isFinite(ancho) && ancho > 0 && Number.isFinite(alto) && alto > 0
+    ? `${ancho} x ${alto} cm`
+    : '';
+
+  return {
+    'IMPRESIÓN': procesos
+      .filter((item) => item?.incluido !== false && item?.categoria === 'impresion')
+      .map((item) => String(item.nombre || '').trim())
+      .filter(Boolean)
+      .join(', '),
+    MATERIAL: itemsIncluidos(snapshot?.materiales).join(', '),
+    TERMINADO: procesos
+      .filter((item) => item?.incluido !== false && item?.categoria === 'terminado')
+      .map((item) => String(item.nombre || '').trim())
+      .filter(Boolean)
+      .join(', '),
+    'TAMAÑO': tamano,
+  };
+};
+
+const actualizarDetalleConCotizador = (detalle, snapshot) => {
+  const parser = new DOMParser();
+  const documento = parser.parseFromString(detalle || crearPlantillaDetalle(), 'text/html');
+  const valores = obtenerValoresDetalleCotizador(snapshot);
+
+  Object.entries(valores).forEach(([etiqueta, valor]) => {
+    const coincidencias = [...documento.querySelectorAll('span[contenteditable="false"]')]
+      .filter((span) => normalizarEtiquetaDetalle(span.textContent) === normalizarEtiquetaDetalle(etiqueta));
+    const etiquetas = coincidencias.length > 0 ? coincidencias : [null];
+
+    etiquetas.forEach((spanExistente) => {
+      const linea = spanExistente?.parentElement || documento.createElement('div');
+      const etiquetaSpan = spanExistente || documento.createElement('span');
+
+      if (!spanExistente) {
+        etiquetaSpan.setAttribute('contenteditable', 'false');
+        etiquetaSpan.style.fontWeight = '700';
+        etiquetaSpan.style.whiteSpace = 'nowrap';
+        etiquetaSpan.textContent = `${etiqueta} :`;
+        documento.body.appendChild(linea);
+      }
+
+      linea.replaceChildren(etiquetaSpan, documento.createTextNode(valor ? ` ${valor}` : '\u00a0'));
+    });
+  });
+
+  return documento.body.innerHTML;
+};
+
+const crearDetalleInicialConCotizador = (titulo, snapshot) => {
+  const documento = new DOMParser().parseFromString(crearPlantillaDetalle(), 'text/html');
+  const lineaTitulo = documento.createElement('div');
+  lineaTitulo.textContent = titulo;
+  documento.body.insertBefore(lineaTitulo, documento.body.firstChild);
+  return actualizarDetalleConCotizador(documento.body.innerHTML, snapshot);
+};
 
 function CotizacionesCrear() {
   const { id } = useParams();
@@ -70,7 +152,7 @@ function CotizacionesCrear() {
   const [uploadingImages, setUploadingImages] = useState({}); // Controla el loading de cada imagen
   const [usarContacto, setUsarContacto] = useState(false);
   const [contacto, setContacto] = useState("");
-  const [usarCeluar, setUsarCeluar] = useState(false);
+  const [usarCeluar, setUsarCeluar] = useState(!id);
   const [boldStates, setBoldStates] = useState([]); // Estado para rastrear si el cursor está en texto en negrita
   const [underlineStates, setUnderlineStates] = useState([]); // Estado para rastrear si el cursor está en texto subrayado
   const [colorStates, setColorStates] = useState([]); // Color activo por fila
@@ -81,11 +163,58 @@ function CotizacionesCrear() {
     const nombreCompleto = localStorage.getItem('nombre_completo') || [nombre, apellido].filter(Boolean).join(' ').trim();
     return nombreCompleto || [nombre, apellido].filter(Boolean).join(' ').trim();
   };
+
+  const sanitizarParaJson = (value) => {
+    if (value === null || value === undefined) return value;
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
+    if (typeof value === 'function') return undefined;
+    if (value instanceof Date) return value.toISOString();
+
+    if (Array.isArray(value)) {
+      return value
+        .map(item => sanitizarParaJson(item))
+        .filter(item => item !== undefined);
+    }
+
+    if (typeof value === 'object') {
+      const seen = new WeakSet();
+
+      const limpiar = (obj) => {
+        if (obj === null || typeof obj !== 'object') return obj;
+        if (seen.has(obj)) return undefined;
+        seen.add(obj);
+
+        if (Array.isArray(obj)) {
+          return obj.map(item => limpiar(item)).filter(item => item !== undefined);
+        }
+
+        const limpio = {};
+        Object.keys(obj).forEach((key) => {
+          const itemLimpio = limpiar(obj[key]);
+          if (itemLimpio !== undefined) {
+            limpio[key] = itemLimpio;
+          }
+        });
+
+        return limpio;
+      };
+
+      return limpiar(value);
+    }
+
+    return String(value);
+  };
+
+  const serializarSeguro = (payload) => JSON.stringify(sanitizarParaJson(payload));
   const [realizadoPor, setRealizadoPor] = useState(obtenerNombreCompletoUsuario());
   const [usarRealizadoPor, setUsarRealizadoPor] = useState(true);
   const [aplicarIva, setAplicarIva] = useState(true); // Checkbox para IVA, marcado por defecto
   const [mostrarTotales, setMostrarTotales] = useState(true); // Mostrar subtotal/iva/descuento/total por defecto
   const [mostrarDatosBancarios, setMostrarDatosBancarios] = useState(true); // Mostrar datos bancarios en el PDF por defecto
+  const [tipoCotizacion, setTipoCotizacion] = useState(null);
+  const [tipoCotizacionOriginal, setTipoCotizacionOriginal] = useState(null);
+  const [tipoCotizacionPendingAction, setTipoCotizacionPendingAction] = useState(null);
+  const [showTipoCotizacionModal, setShowTipoCotizacionModal] = useState(!id);
   const [vendedores, setVendedores] = useState([]);
   const [esVendedor, setEsVendedor] = useState(false);
   const [mostrarVendedores, setMostrarVendedores] = useState(false);
@@ -316,7 +445,7 @@ function CotizacionesCrear() {
     const apellidoUsuario = localStorage.getItem('apellido') || '';
     const nombreCompletoUsuario = localStorage.getItem('nombre_completo') || [nombreUsuario, apellidoUsuario].filter(Boolean).join(' ').trim();
     console.log('🔍 Rol del usuario:', rolUsuario);
-    const esVendedorActual = rolUsuario === 'vendedor' || rolUsuario === 'Vendedor';
+    const esVendedorActual = currentUserHasRole('vendedor');
     setEsVendedor(esVendedorActual);
     
     // Si es vendedor, pre-llenar su nombre. Si no, dejar en blanco
@@ -343,8 +472,19 @@ function CotizacionesCrear() {
     })
       .then(res => res.json())
       .then(data => {
-        console.log('👥 Vendedores cargados:', data);
-        setVendedores(data);
+        const listaVendedores = Array.isArray(data) ? data : [];
+        console.log('👥 Vendedores cargados:', listaVendedores);
+        setVendedores(listaVendedores);
+
+        if (!id && esVendedorActual) {
+          const vendedorActual = listaVendedores.find(
+            (vendedor) => Number(vendedor.id) === getCurrentUserId(),
+          );
+          if (vendedorActual) {
+            setCeluar(vendedorActual.celular || '');
+            setUsarCeluar(true);
+          }
+        }
       })
       .catch(err => console.error('❌ Error cargando vendedores:', err));
   }, []);
@@ -363,6 +503,7 @@ function CotizacionesCrear() {
       valor_total: cotizadorData.valor_total || 0,
       detalle: cotizadorData.detalle || 'Cotizador digital',
       tipo: cotizadorData.tipo || 'Cotizador digital',
+      cotizador_digital: cotizadorData.cotizador_digital || null,
     });
 
     if (cotizadorRequestRef.current === signature) return;
@@ -370,7 +511,10 @@ function CotizacionesCrear() {
 
     const nuevaFila = {
       cantidad: String(cotizadorData.cantidad || 1),
-      detalle: cotizadorData.detalle || 'Cotizador digital',
+      detalle: crearDetalleInicialConCotizador(
+        cotizadorData.detalle || 'Cotizador digital',
+        cotizadorData.cotizador_digital,
+      ),
       valor_unitario: normalizarDecimalInput(cotizadorData.valor_unitario || 0),
       valor_total: Number(cotizadorData.valor_total || 0),
       usa_escalas: false,
@@ -381,6 +525,7 @@ function CotizacionesCrear() {
       texto_negrita: false,
       tipo_trabajo: cotizadorData.tipo || 'Cotizador digital',
       descripcion_trabajo: cotizadorData.detalle || 'Cotizador digital',
+      cotizador_digital: cotizadorData.cotizador_digital || null,
     };
 
     setFilas((prev) => {
@@ -476,6 +621,10 @@ function CotizacionesCrear() {
       setFormaPago(cotizacionData.forma_pago ?? "50% anticipo, 50% contra entrega");
       setValidezProforma(cotizacionData.validez_proforma ?? "15 días");
       setObservaciones(cotizacionData.observaciones ?? "");
+      const tipoGuardado = normalizarTipoCotizacion(cotizacionData.tipo_cotizacion);
+      setTipoCotizacion(tipoGuardado);
+      setTipoCotizacionOriginal(tipoGuardado);
+      setShowTipoCotizacionModal(false);
       
       // Configurar el ejecutivo
       const nombreCompletoUsuarioEditar = obtenerNombreCompletoUsuario();
@@ -573,7 +722,8 @@ function CotizacionesCrear() {
             imagenes: imagenes,
             alineacion_imagenes: detalle.alineacion_imagenes || 'horizontal',
             posicion_imagen: detalle.posicion_imagen || 'abajo',
-            texto_negrita: detalle.texto_negrita || false
+            texto_negrita: detalle.texto_negrita || false,
+            cotizador_digital: detalle.cotizador_digital || null,
           };
         });
 
@@ -741,7 +891,29 @@ function CotizacionesCrear() {
 
   //////////////////////////guardar cotizaciones en la bbdd ////////////////////
 
-  const handleGuardarTodo = async () => {
+  const normalizarTipoCotizacion = (valor) => {
+    if (typeof valor !== 'string') return null;
+    const tipoNormalizado = valor.trim().toLowerCase();
+    return (tipoNormalizado === 'offset' || tipoNormalizado === 'digital') ? tipoNormalizado : null;
+  };
+
+  const obtenerTipoCotizacionVigente = () => {
+    const posibles = [tipoCotizacion, tipoCotizacionOriginal];
+
+    for (const valor of posibles) {
+      const tipoNormalizado = normalizarTipoCotizacion(valor);
+      if (tipoNormalizado) return tipoNormalizado;
+    }
+
+    return null;
+  };
+
+  const abrirModalTipoCotizacion = (accion) => {
+    setTipoCotizacionPendingAction(accion);
+    setShowTipoCotizacionModal(true);
+  };
+
+  const handleGuardarTodo = async (tipoSeleccionado = tipoCotizacion) => {
     if (isSaving) {
       console.log("Ya se está guardando, ignorando clic adicional");
       return; // Prevenir doble guardado
@@ -752,6 +924,8 @@ function CotizacionesCrear() {
       return;
     }
 
+    const tipoFinal = normalizarTipoCotizacion(tipoSeleccionado) || obtenerTipoCotizacionVigente();
+
     console.log("Iniciando guardado de cotización...");
     try {
       // Validaciones iniciales
@@ -761,6 +935,10 @@ function CotizacionesCrear() {
       }
       if (!nombreCliente) {
         alert("Por favor ingrese el nombre del cliente");
+        return;
+      }
+      if (!tipoFinal) {
+        abrirModalTipoCotizacion(id ? 'update' : 'create');
         return;
       }
       // Validar que haya al menos un producto con detalle y valores
@@ -777,7 +955,7 @@ function CotizacionesCrear() {
 
       // 2. Si hay un cliente seleccionado, usar su id directamente
       if (selectedClienteId) {
-        await continuarGuardadoCotizacion(selectedClienteId);
+        await continuarGuardadoCotizacion(selectedClienteId, tipoFinal);
         return;
       }
       // Si no hay cliente seleccionado, buscar coincidencia exacta en sugerencias
@@ -786,7 +964,7 @@ function CotizacionesCrear() {
       );
       if (clienteCoincidencia) {
         setSelectedClienteId(clienteCoincidencia.id);
-        await continuarGuardadoCotizacion(clienteCoincidencia.id);
+        await continuarGuardadoCotizacion(clienteCoincidencia.id, tipoFinal);
         return;
       }
       // Si no hay coincidencia en sugerencias, buscar por nombre en la base de datos
@@ -805,7 +983,7 @@ function CotizacionesCrear() {
           // Cliente existente
           const clienteId = clientesEncontrados[0].id;
           setSelectedClienteId(clienteId);
-          await continuarGuardadoCotizacion(clienteId);
+          await continuarGuardadoCotizacion(clienteId, tipoFinal);
           return;
         }
       } catch (error) {
@@ -824,7 +1002,7 @@ function CotizacionesCrear() {
       setShowConfirmacionClienteModal(true);
       setOnNuevoClienteConfirm(() => async (nuevoClienteId) => {
         setSelectedClienteId(nuevoClienteId);
-        await continuarGuardadoCotizacion(nuevoClienteId);
+        await continuarGuardadoCotizacion(nuevoClienteId, tipoFinal);
       });
       return; // Detener flujo hasta que se confirme
     } catch (error) {
@@ -836,9 +1014,19 @@ function CotizacionesCrear() {
   };
 
   // Nueva función auxiliar para continuar el guardado de la cotización
-  const continuarGuardadoCotizacion = async (clienteId) => {
+  const continuarGuardadoCotizacion = async (clienteId, tipoSeleccionado = tipoCotizacion) => {
     try {
       const token = localStorage.getItem("token");
+      const tipoFinal = normalizarTipoCotizacion(tipoSeleccionado) || obtenerTipoCotizacionVigente();
+
+      if (!tipoFinal) {
+        abrirModalTipoCotizacion(id ? 'update' : 'create');
+        return;
+      }
+
+      setTipoCotizacion(tipoFinal);
+      setTipoCotizacionOriginal(tipoFinal);
+
       // Preparar los datos de las filas incluyendo el array de imágenes
       const filasData = filas.map(fila => ({
         cantidad: fila.usa_escalas ? 0 : parseCantidadEntera(fila.cantidad),
@@ -854,6 +1042,7 @@ function CotizacionesCrear() {
         })).filter((escala) => escala.cantidad > 0 || escala.valor_unitario > 0 || escala.valor_total > 0),
         alineacion_imagenes: fila.alineacion_imagenes || 'horizontal',
         posicion_imagen: fila.posicion_imagen || 'abajo',
+        cotizador_digital: fila.cotizador_digital || null,
         imagenes: (fila.imagenes && Array.isArray(fila.imagenes)) 
           ? fila.imagenes.map(img => ({
               imagen_ruta: img.imagen_ruta,
@@ -871,6 +1060,7 @@ function CotizacionesCrear() {
         iva: mostrarTotales ? (parseFloat(iva) || 0) : null,
         descuento: mostrarTotales ? (parseFloat(descuento) || 0) : null,
         total: mostrarTotales ? (parseFloat(total) || 0) : null,
+        tipo_cotizacion: tipoFinal || null,
         mostrar_totales: mostrarTotales,
         mostrar_datos_bancarios: mostrarDatosBancarios,
         ruc_id: selectedRuc?.id || null,
@@ -895,7 +1085,7 @@ function CotizacionesCrear() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify(cotizacionData)
+          body: serializarSeguro(cotizacionData)
         });
         if (!updateResponse.ok) {
           throw new Error("Error al actualizar la cotización");
@@ -914,7 +1104,8 @@ function CotizacionesCrear() {
           imagenes: fila.imagenes,
           posicion_imagen: fila.posicion_imagen,
           texto_negrita: fila.texto_negrita,
-          alineacion_imagenes: fila.alineacion_imagenes
+          alineacion_imagenes: fila.alineacion_imagenes,
+          cotizador_digital: fila.cotizador_digital || null,
         }));
 
         const detallesResponse = await fetch(`${apiUrl}/api/cotizacionesDetalles/${id}`, {
@@ -923,7 +1114,7 @@ function CotizacionesCrear() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ detalles: detallesActualizados })
+          body: serializarSeguro({ detalles: detallesActualizados })
         });
 
         if (!detallesResponse.ok) {
@@ -952,7 +1143,7 @@ function CotizacionesCrear() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify(cotizacionData)
+          body: serializarSeguro(cotizacionData)
         });
         if (!createResponse.ok) {
           throw new Error("Error al crear la cotización");
@@ -971,7 +1162,7 @@ function CotizacionesCrear() {
               "Content-Type": "application/json",
               Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({ detalles: filasData })
+            body: serializarSeguro({ detalles: filasData })
           });
 
           if (!detallesResponse.ok) {
@@ -1002,11 +1193,12 @@ function CotizacionesCrear() {
   };
 
   // Nueva función para guardar como nueva cotización
-  const handleGuardarComoNueva = async () => {
+  const handleGuardarComoNueva = async (tipoSeleccionado = tipoCotizacion) => {
     if (isSaving) {
       console.log("Ya se está guardando, ignorando clic adicional");
       return; // Prevenir doble guardado
     }
+    const tipoFinal = normalizarTipoCotizacion(tipoSeleccionado) || obtenerTipoCotizacionVigente();
     console.log("Iniciando guardado como nueva cotización...");
     try {
       // Validaciones iniciales
@@ -1016,6 +1208,10 @@ function CotizacionesCrear() {
       }
       if (!nombreCliente.trim()) {
         alert("El nombre del cliente es requerido");
+        return;
+      }
+      if (!tipoFinal) {
+        abrirModalTipoCotizacion('save-as-new');
         return;
       }
       const erroresProductos = filas
@@ -1031,7 +1227,7 @@ function CotizacionesCrear() {
 
       // 2. Si hay un cliente seleccionado, usar su id directamente
       if (selectedClienteId) {
-        await guardarCotizacionComoNueva(selectedClienteId);
+        await guardarCotizacionComoNueva(selectedClienteId, tipoFinal);
         return;
       }
 
@@ -1041,7 +1237,7 @@ function CotizacionesCrear() {
       );
       if (clienteCoincidencia) {
         setSelectedClienteId(clienteCoincidencia.id);
-        await guardarCotizacionComoNueva(clienteCoincidencia.id);
+        await guardarCotizacionComoNueva(clienteCoincidencia.id, tipoFinal);
         return;
       }
 
@@ -1061,7 +1257,7 @@ function CotizacionesCrear() {
           // Cliente existente
           const clienteId = clientesEncontrados[0].id;
           setSelectedClienteId(clienteId);
-          await guardarCotizacionComoNueva(clienteId);
+          await guardarCotizacionComoNueva(clienteId, tipoFinal);
           return;
         }
       } catch (error) {
@@ -1080,7 +1276,7 @@ function CotizacionesCrear() {
       setShowConfirmacionClienteModal(true);
       setOnNuevoClienteConfirm(() => async (nuevoClienteId) => {
         setSelectedClienteId(nuevoClienteId);
-        await guardarCotizacionComoNueva(nuevoClienteId);
+        await guardarCotizacionComoNueva(nuevoClienteId, tipoFinal);
       });
       return; // Detener flujo hasta que se confirme
     } catch (error) {
@@ -1093,19 +1289,11 @@ function CotizacionesCrear() {
 
   // Función para agregar una nueva fila
   const agregarFila = () => {
-    // Texto HTML inicial para el detalle, con títulos en negrita — cada línea en su propio div para evitar reflow
-    const detalleInicial = [
-      '<div><br></div>',
-      '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">IMPRESIÓN :</span>&nbsp;</div>',
-      '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">MATERIAL :</span>&nbsp;</div>',
-      '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">TERMINADO :</span>&nbsp;</div>',
-      '<div><span contenteditable="false" style="font-weight:700;white-space:nowrap;">TAMAÑO :</span>&nbsp;</div>',
-    ].join('');
     const nuevasFilas = [
       ...filas,
       {
         cantidad: '1',
-        detalle: detalleInicial,
+        detalle: crearPlantillaDetalle(),
         valor_unitario: '',
         valor_total: 0,
         usa_escalas: false,
@@ -1147,18 +1335,30 @@ function CotizacionesCrear() {
     setShowCotizadorModal(true);
   };
 
-  const aplicarCotizadorAFila = ({ cantidad, valor_unitario, valor_total }) => {
+  const aplicarCotizadorAFila = ({ cantidad, valor_unitario, valor_total, cotizador_digital }) => {
     if (filaCotizador === null || filaCotizador === undefined) return;
 
     const nuevasFilas = [...filas];
+    const detalleActualizado = actualizarDetalleConCotizador(
+      nuevasFilas[filaCotizador]?.detalle,
+      cotizador_digital,
+    );
     nuevasFilas[filaCotizador] = {
       ...nuevasFilas[filaCotizador],
       cantidad: String(cantidad || 1),
+      detalle: detalleActualizado,
       valor_unitario: normalizarDecimalInput(valor_unitario),
       valor_total: Number(valor_total || 0),
       usa_escalas: false,
       escalas: [],
+      cotizador_digital: cotizador_digital || null,
     };
+
+    const editorDetalle = textareaRefs.current[filaCotizador];
+    if (editorDetalle) {
+      editorDetalle.innerHTML = detalleActualizado;
+      autoResizeDetalleEditor(editorDetalle);
+    }
 
     setFilas(nuevasFilas);
     calcularTotales(nuevasFilas);
@@ -1373,7 +1573,7 @@ function CotizacionesCrear() {
             headers: {
               'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ 
+            body: serializarSeguro({ 
               imagenRuta,
               cotizacionId: id
             })
@@ -1636,6 +1836,7 @@ function CotizacionesCrear() {
         alineacion_imagenes: fila.alineacion_imagenes || 'horizontal',
         posicion_imagen: fila.posicion_imagen || 'abajo',
         texto_negrita: fila.texto_negrita || false,
+        cotizador_digital: fila.cotizador_digital || null,
         imagenes: (fila.imagenes && Array.isArray(fila.imagenes)) 
           ? fila.imagenes.map(img => ({
               imagen_ruta: img.imagen_ruta,
@@ -1742,9 +1943,19 @@ function CotizacionesCrear() {
     }
   };
 
-  const guardarCotizacionComoNueva = async (clienteId) => {
+  const guardarCotizacionComoNueva = async (clienteId, tipoSeleccionado = tipoCotizacion) => {
     try {
       const token = localStorage.getItem("token");
+      const tipoFinal = normalizarTipoCotizacion(tipoSeleccionado) || obtenerTipoCotizacionVigente();
+
+      if (!tipoFinal) {
+        abrirModalTipoCotizacion('save-as-new');
+        return;
+      }
+
+      setTipoCotizacion(tipoFinal);
+      setTipoCotizacionOriginal(tipoFinal);
+
       // Preparar los datos de las filas incluyendo el array de imágenes
       const filasData = filas.map(fila => ({
         cantidad: fila.usa_escalas ? 0 : parseCantidadEntera(fila.cantidad),
@@ -1778,6 +1989,7 @@ function CotizacionesCrear() {
         iva: mostrarTotales ? (parseFloat(iva) || 0) : null,
         descuento: mostrarTotales ? (parseFloat(descuento) || 0) : null,
         total: mostrarTotales ? (parseFloat(total) || 0) : null,
+        tipo_cotizacion: tipoFinal || null,
         mostrar_totales: mostrarTotales,
         mostrar_datos_bancarios: mostrarDatosBancarios,
         ruc_id: selectedRuc?.id || null,
@@ -1800,7 +2012,7 @@ function CotizacionesCrear() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(cotizacionData),
+        body: serializarSeguro(cotizacionData),
       });
 
       if (!responseCotizacion.ok) {
@@ -1825,7 +2037,8 @@ function CotizacionesCrear() {
           alineacion_imagenes: fila.alineacion_imagenes,
           posicion_imagen: fila.posicion_imagen || 'abajo',
           texto_negrita: fila.texto_negrita || false,
-          imagenes: fila.imagenes
+          imagenes: fila.imagenes,
+          cotizador_digital: fila.cotizador_digital || null,
         };
 
         const responseDetalle = await fetch(`${apiUrl}/api/cotizacionesDetalles`, {
@@ -1834,7 +2047,7 @@ function CotizacionesCrear() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify(detalleData),
+          body: serializarSeguro(detalleData),
         });
 
         if (!responseDetalle.ok) {
@@ -1891,7 +2104,7 @@ function CotizacionesCrear() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({
+          body: serializarSeguro({
             nombre: nuevoClienteDatos.nombre,
             empresa: nuevoClienteDatos.empresa,
             ruc_cedula: nuevoClienteDatos.ruc_cedula,
@@ -1935,12 +2148,107 @@ function CotizacionesCrear() {
       ? 'JUAN CARLOS PANCHI BURBANO'
       : 'CORPORACION MUNDO GRAFIC';
 
+  const tituloPrincipalCotizacion = (() => {
+    const tipo = (tipoCotizacion || tipoCotizacionOriginal || '').toString().toLowerCase();
+    if (id) {
+      return tipo === 'offset' ? 'Editar Cotización Offset' : tipo === 'digital' ? 'Editar Cotización Digital' : 'Editar Cotización';
+    }
+    return tipo === 'offset' ? 'Nueva Cotización Offset' : tipo === 'digital' ? 'Nueva Cotización Digital' : 'Nueva Cotización';
+  })();
+
   return (
-    <div className="container mx-auto px-4 py-8">
+    <>
+      {showTipoCotizacionModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl p-6">
+            <div className="mb-6 text-center">
+              <h2 className="text-2xl font-bold text-gray-800">Tipo de cotización</h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  const siguienteTipo = 'offset';
+                  setTipoCotizacion(siguienteTipo);
+                  setTipoCotizacionOriginal(siguienteTipo);
+                  setShowTipoCotizacionModal(false);
+                  const accion = tipoCotizacionPendingAction;
+                  setTipoCotizacionPendingAction(null);
+
+                  if (accion === 'create') {
+                    setTimeout(() => handleGuardarTodo(siguienteTipo), 0);
+                  } else if (accion === 'save-as-new') {
+                    setTimeout(() => handleGuardarComoNueva(siguienteTipo), 0);
+                  } else if (accion === 'update') {
+                    setTimeout(() => {
+                      if (selectedClienteId) {
+                        continuarGuardadoCotizacion(selectedClienteId, siguienteTipo);
+                        return;
+                      }
+                      handleGuardarTodo(siguienteTipo);
+                    }, 0);
+                  }
+                }}
+                className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl p-5 text-center transition-colors shadow-sm text-xl font-bold"
+              >
+                Offset
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const siguienteTipo = 'digital';
+                  setTipoCotizacion(siguienteTipo);
+                  setTipoCotizacionOriginal(siguienteTipo);
+                  setShowTipoCotizacionModal(false);
+                  const accion = tipoCotizacionPendingAction;
+                  setTipoCotizacionPendingAction(null);
+
+                  if (accion === 'create') {
+                    setTimeout(() => handleGuardarTodo(siguienteTipo), 0);
+                  } else if (accion === 'save-as-new') {
+                    setTimeout(() => handleGuardarComoNueva(siguienteTipo), 0);
+                  } else if (accion === 'update') {
+                    setTimeout(() => {
+                      if (selectedClienteId) {
+                        continuarGuardadoCotizacion(selectedClienteId, siguienteTipo);
+                        return;
+                      }
+                      handleGuardarTodo(siguienteTipo);
+                    }, 0);
+                  }
+                }}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl p-5 text-center transition-colors shadow-sm text-xl font-bold"
+              >
+                Digital
+              </button>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setTipoCotizacion(null);
+                  setTipoCotizacionOriginal(null);
+                  setTipoCotizacionPendingAction(null);
+                  setShowTipoCotizacionModal(false);
+                  navigate('/cotizaciones', { replace: true });
+                }}
+                className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-medium transition-colors"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="container mx-auto px-4 py-8">
       {/* Encabezado */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
         <h1 className="text-3xl font-bold text-gray-800">
-          {id ? "Editar Cotización" : "Nueva Cotización"}
+          {tituloPrincipalCotizacion}
         </h1>
         <div className="flex gap-2">
           {id ? (
@@ -3239,7 +3547,7 @@ function CotizacionesCrear() {
                           "Content-Type": "application/json",
                           Authorization: `Bearer ${token}`,
                         },
-                        body: JSON.stringify({
+                        body: serializarSeguro({
                           nombre: nuevoClienteDatos.nombre,
                           empresa: nuevoClienteDatos.empresa,
                           ruc_cedula: nuevoClienteDatos.ruc_cedula,
@@ -3432,6 +3740,7 @@ function CotizacionesCrear() {
         {showCotizadorModal && (
           <CotizadorDigital
             isModal={true}
+            initialData={filaCotizador === null ? null : filas[filaCotizador]?.cotizador_digital || null}
             onApply={aplicarCotizadorAFila}
             onClose={() => {
               setShowCotizadorModal(false);
@@ -3500,6 +3809,7 @@ function CotizacionesCrear() {
         )}
       </div>
     </div>
+    </>
   );
 }
 

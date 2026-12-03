@@ -15,6 +15,7 @@ FALLBACK_FRONTEND_ERROR_LOG="/var/log/nginx/error.log"
 # Mantenimiento
 MAINTENANCE_FLAG="/var/www/mundografic/maintenance.on"
 MAINTENANCE_PAGE="/var/www/mundografic/maintenance.html"
+MAINTENANCE_MESSAGE_FILE="/var/www/mundografic/maintenance-message.txt"
 MAINTENANCE_SRC="./backend/public/maintenance.html"
 
 # Colores
@@ -144,16 +145,49 @@ show_frontend_logs() {
 }
 
 enable_maintenance() {
+    local custom_text=""
+    echo ""
+    echo "Escribe el detalle que quieres mostrar debajo de 'Actualizando' (opcional):"
+    read -rp "Detalle: " custom_text
+
     echo ""
     warn "Esto activará el modo mantenimiento: los usuarios verán la página de mantenimiento."
     read -rp "¿Confirmar? (s/N): " confirm
     [[ "$confirm" =~ ^[sS]$ ]] || { info "Cancelado."; return; }
 
     if [ -f "$MAINTENANCE_SRC" ]; then
-        sudo cp "$MAINTENANCE_SRC" "$MAINTENANCE_PAGE"
+        python3 - "$MAINTENANCE_SRC" "$MAINTENANCE_PAGE" "$custom_text" <<'PY'
+import html
+import pathlib
+import sys
+
+src_path = pathlib.Path(sys.argv[1])
+dst_path = pathlib.Path(sys.argv[2])
+custom_text = sys.argv[3]
+
+content = src_path.read_text(encoding="utf-8")
+marker = "__MAINTENANCE_CUSTOM_TEXT__"
+if marker not in content:
+    raise SystemExit("No se encontró el marcador __MAINTENANCE_CUSTOM_TEXT__ en el archivo de mantenimiento.")
+
+replacement = ""
+if custom_text:
+    replacement = f"<span>{html.escape(custom_text, quote=False)}</span>"
+
+final_content = content.replace(marker, replacement)
+dst_path.write_text(final_content, encoding="utf-8")
+PY
+
         info "Página de mantenimiento copiada a $MAINTENANCE_PAGE"
     else
         warn "No se encontró $MAINTENANCE_SRC. Asegúrate de que existe el archivo en el repositorio."
+    fi
+
+    if [ -n "$custom_text" ]; then
+        printf '%s\n' "$custom_text" | sudo tee "$MAINTENANCE_MESSAGE_FILE" >/dev/null
+        info "Mensaje personalizado guardado en $MAINTENANCE_MESSAGE_FILE"
+    else
+        sudo rm -f "$MAINTENANCE_MESSAGE_FILE"
     fi
 
     sudo touch "$MAINTENANCE_FLAG"
@@ -170,7 +204,7 @@ disable_maintenance() {
     [[ "$confirm" =~ ^[sS]$ ]] || { info "Cancelado."; return; }
 
     if [ -f "$MAINTENANCE_FLAG" ]; then
-        sudo rm -f "$MAINTENANCE_FLAG"
+        sudo rm -f "$MAINTENANCE_FLAG" "$MAINTENANCE_MESSAGE_FILE"
         sudo nginx -t && sudo systemctl reload nginx
         info "✅ Modo mantenimiento DESACTIVADO. El sistema está disponible."
     else

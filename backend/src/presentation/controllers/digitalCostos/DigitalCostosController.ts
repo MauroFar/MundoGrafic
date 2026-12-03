@@ -112,6 +112,10 @@ export class DigitalCostosController {
   };
 
   crearProceso = async (req: Request, res: Response) => {
+    if (!["impresion", "terminado", "otro"].includes(req.body?.categoria)) {
+      return res.status(400).json({ error: "Selecciona una categoría válida para el proceso" });
+    }
+
     try {
       const usuarioId = (req as any).user?.id ?? null;
       const proceso = await this.repo.crearProceso(req.body || {}, usuarioId);
@@ -123,6 +127,14 @@ export class DigitalCostosController {
   };
 
   actualizarProceso = async (req: Request, res: Response) => {
+    if (
+      req.body?.categoria !== undefined
+      && req.body?.categoria !== null
+      && !["impresion", "terminado", "otro"].includes(req.body.categoria)
+    ) {
+      return res.status(400).json({ error: "Selecciona una categoría válida para el proceso" });
+    }
+
     try {
       const usuarioId = (req as any).user?.id ?? null;
       const proceso = await this.repo.actualizarProceso(Number(req.params.id), req.body || {}, usuarioId);

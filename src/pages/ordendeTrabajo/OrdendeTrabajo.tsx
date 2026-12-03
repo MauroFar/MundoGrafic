@@ -14,6 +14,7 @@ import FormularioOrdenDigital from '../../components/FormularioOrdenDigital';
 import type { InfoTecnicaProducto } from '../../components/FormularioOrdenDigital';
 import "../../styles/ordenTrabajo/OrdenTrabajo.css";
 import { usePermisos } from '../../hooks/usePermisos';
+import { currentUserHasRole } from '../../lib/userRoles';
 
 const normalizarMaterialesAdicionalesOffset = (valor: unknown): MaterialAdicionalOffset[] => {
   const parsed: unknown = typeof valor === 'string' ? JSON.parse(valor) : valor;
@@ -663,16 +664,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
   const cotizacionId = cotizacionIdParam || searchParams.get('cotizacionId') || undefined;
   const navigate = useNavigate();
   const location = useLocation();
-  const esAdmin = (() => {
-    const rolGuardado = String(localStorage.getItem('rol') || '').toLowerCase();
-    if (rolGuardado === 'admin') return true;
-    try {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
-      return String(user?.rol || '').toLowerCase() === 'admin';
-    } catch {
-      return false;
-    }
-  })();
+  const esAdmin = currentUserHasRole('admin');
   const ordenBloqueadaProduccion = Boolean(ordenId && ordenData?.enviada_produccion);
   const puedeActualizarOrden = !ordenBloqueadaProduccion || esAdmin;
   const [showTipoOrdenModal, setShowTipoOrdenModal] = useState<boolean>(false);
@@ -767,16 +759,18 @@ const OrdendeTrabajoEditar: React.FC = () => {
     }));
   };
 
-  // Calcula cantidad de pliegos = ceil(cantidad / cabida de corte)
+  // Calcula pliegos grandes necesarios según los ejemplares que produce cada uno.
   useEffect(() => {
     const cant = parseFloat(String(cantidad).replace(/[^0-9.,]/g, '').replace(',', '.')) || 0;
     const cabida = parseFloat(cabidaCorte.replace(',', '.')) || 0;
-    if (cant > 0 && cabida > 0) {
-      setCantidadPliegosCompra(Math.ceil(cant / cabida).toString());
+    const cabidaImpresion = parseFloat(cabidaImpFormato.replace(',', '.')) || 0;
+    const ejemplaresPorPliegoGrande = cabida * cabidaImpresion;
+    if (cant > 0 && ejemplaresPorPliegoGrande > 0) {
+      setCantidadPliegosCompra(Math.ceil(cant / ejemplaresPorPliegoGrande).toString());
     } else {
       setCantidadPliegosCompra('');
     }
-  }, [cantidad, cabidaCorte]);
+  }, [cantidad, cabidaCorte, cabidaImpFormato]);
 
   // Calcula pliegos a cortar = cantidad de pliegos + exceso
   useEffect(() => {
@@ -1008,10 +1002,9 @@ const OrdendeTrabajoEditar: React.FC = () => {
 
   useEffect(() => {
     // Detectar rol del usuario logueado
-    const rolUsuario = localStorage.getItem('rol') ?? '';
     const nombreCompleto = localStorage.getItem('nombre_completo') ||
       [localStorage.getItem('nombre'), localStorage.getItem('apellido')].filter(Boolean).join(' ').trim();
-    const esVendedorActual = rolUsuario.toLowerCase() === 'vendedor';
+    const esVendedorActual = currentUserHasRole('vendedor');
 
     // Si es vendedor y es una OT nueva, pre-llenar su nombre
     if (esVendedorActual && nombreCompleto && !ordenId) {
@@ -1108,10 +1101,9 @@ const OrdendeTrabajoEditar: React.FC = () => {
       setEstado('');
       setNotasObservaciones('');
       // Si el usuario logueado es vendedor, pre-llenar su nombre en lugar de limpiar
-      const _rolUsuario = localStorage.getItem('rol') ?? '';
       const _nombreCompleto = localStorage.getItem('nombre_completo') ||
         [localStorage.getItem('nombre'), localStorage.getItem('apellido')].filter(Boolean).join(' ').trim();
-      setVendedor(_rolUsuario.toLowerCase() === 'vendedor' && _nombreCompleto ? _nombreCompleto : '');
+      setVendedor(currentUserHasRole('vendedor') && _nombreCompleto ? _nombreCompleto : '');
       setPreprensaResponsable('');
       setImpresionResponsable('');
       setPrensaOffsetResponsable('');

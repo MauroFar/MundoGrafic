@@ -5,6 +5,9 @@ export interface UsuarioResumen {
   nombre: string;
   apellido: string | null;
   rol: string;
+  rol_id: number | null;
+  rol_ids: number[];
+  roles: string[];
   area_id: number | null;
   activo: boolean;
   fecha_creacion: string;

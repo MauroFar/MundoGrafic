@@ -216,6 +216,12 @@ export class OrdenPdfService {
   }
 
   private buildEtiquetaHtml(payload: any, logoBase64: string): string {
+    const isOffsetLabel = payload?.tipoOrden === 'offset';
+    const formatLabelDate = (value: unknown) => {
+      const rawValue = String(value ?? '');
+      const match = rawValue.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return match ? `${match[3]}/${match[2]}/${match[1]}` : rawValue;
+    };
     const numeroOrden = this.escapeHtml(payload?.numero_orden ?? '');
     const cliente = this.escapeHtml(payload?.cliente ?? '');
     const producto = this.escapeHtml(payload?.producto ?? '');
@@ -240,6 +246,10 @@ export class OrdenPdfService {
     const codigo = this.escapeHtml(payload?.codigo ?? '');
     const lote = this.escapeHtml(payload?.lote ?? '');
     const fecha = this.escapeHtml(payload?.fecha ?? '');
+    const fechaOffset = this.escapeHtml(formatLabelDate(payload?.fecha));
+    const fechaElaboracion = this.escapeHtml(formatLabelDate(payload?.fechaElaboracion));
+    const fechaCaducidad = this.escapeHtml(formatLabelDate(payload?.fechaCaducidad));
+    const peso = this.escapeHtml(String(payload?.peso ?? '').trim());
     const lugarEntrega = this.escapeHtml(payload?.lugarEntrega ?? '');
     const ciudad = this.escapeHtml(payload?.ciudad ?? '');
 
@@ -285,10 +295,10 @@ export class OrdenPdfService {
       `;
     };
 
-    const renderField = (title: string, value: string, extraClass = '') => {
-      if (!value) return '';
+    const renderField = (title: string, value: string, extraClass = '', showEmpty = false) => {
+      if (!value && !showEmpty) return '';
       const classes = ['field', extraClass].filter(Boolean).join(' ');
-      return `<div class="${classes}"><span class="title">${title}</span><span class="value">${value}</span></div>`;
+      return `<div class="${classes}"><span class="title">${title}</span><span class="value">${value || '—'}</span></div>`;
     };
 
     const renderMiniWeightField = (title: string, value: string) => {
@@ -318,7 +328,7 @@ export class OrdenPdfService {
         ? `
             <div class="right-stack">
               <div class="row">
-                ${renderField('Código:', codigo)}
+                ${renderField(isOffsetLabel ? 'Código producto:' : 'Código:', codigo)}
                 ${renderField('Lote:', lote)}
                 ${renderField('Fecha:', fecha)}
               </div>
@@ -327,11 +337,13 @@ export class OrdenPdfService {
         : `
             <div class="right-stack">
               <div class="row">
-                ${renderField('Código:', codigo)}
+                ${renderField(isOffsetLabel ? 'Código producto:' : 'Código:', codigo)}
                 ${renderField('Lote:', lote)}
-                ${renderField('Fecha:', fecha)}
-                ${renderField('Lugar Entrega:', lugarEntrega)}
-                ${renderField('Ciudad:', ciudad)}
+                ${renderField(isOffsetLabel ? 'Fecha de entrega:' : 'Fecha:', isOffsetLabel ? fechaOffset : fecha, '', isOffsetLabel)}
+                ${isOffsetLabel ? renderField('Fecha de elaboración:', fechaElaboracion, '', true) : ''}
+                ${isOffsetLabel ? renderField('Fecha de caducidad:', fechaCaducidad, '', true) : ''}
+                ${isOffsetLabel ? '' : renderField('Lugar Entrega:', lugarEntrega)}
+                ${isOffsetLabel ? '' : renderField('Ciudad:', ciudad)}
               </div>
             </div>
           `;
@@ -341,8 +353,59 @@ export class OrdenPdfService {
         ? (vincularNumeroCajaEtiquetas && numeroCajaEnteroValido ? `${index + 1}/${totalGeneral}` : numeroCaja)
         : '';
 
-      return `
-      <div class="label ${variant}">
+      const offsetGeneralContent = `
+        <div class="offset-header">
+          <div class="offset-header-field">
+            <span class="offset-header-title">Orden de producción</span>
+            <strong>${numeroOrden || '—'}</strong>
+          </div>
+          <div class="offset-header-field offset-code">
+            <span class="offset-header-title">Código producto</span>
+            <strong>${codigo || '—'}</strong>
+          </div>
+          <div class="offset-brand">${logo}</div>
+        </div>
+
+        <div class="offset-product">
+          <div class="offset-client">
+            <span class="offset-header-title">Cliente:</span>
+            <strong>${cliente || '—'}</strong>
+          </div>
+          <div class="offset-product-name">
+            <span class="offset-header-title">Producto:</span>
+            <strong>${producto || '—'}</strong>
+            ${tamano ? `<span class="offset-size">${tamano}</span>` : ''}
+          </div>
+        </div>
+
+        <div class="offset-details">
+          <section class="offset-section offset-content">
+            ${renderField('Cantidad:', cantidadValue, 'cantidad-field', true)}
+            <div class="offset-format-title">Paquetes × unidades</div>
+            ${buildFormatoHtml('general') || '<div class="offset-empty-format"></div>'}
+            ${numeroCajaFinal ? `<div class="offset-box-number"><span>Caja</span><strong>${numeroCajaFinal}</strong></div>` : ''}
+          </section>
+
+          <section class="offset-section">
+            ${renderField('Orden de compra:', oc, '', true)}
+            ${renderField('Lote:', lote, 'lote-field', true)}
+            ${renderField('Fecha de elaboración:', fechaElaboracion, 'fecha-elaboracion-field', true)}
+            ${renderField('Fecha de caducidad:', fechaCaducidad, 'fecha-caducidad-field', true)}
+            ${ocFields}
+          </section>
+
+          <section class="offset-section">
+            ${renderField('Fecha de entrega:', fechaOffset, '', true)}
+            ${renderField('Lugar de entrega:', lugarEntrega, '', true)}
+            ${renderField('Ciudad:', ciudad, '', true)}
+            ${renderField('Peso:', peso)}
+          </section>
+        </div>
+
+        <div class="label-note"><strong>DECLARACIÓN DE ALMACENAMIENTO:</strong> MANTENER EN UN LUGAR SECO Y DE AMBIENTE CONTROLADO.</div>
+      `;
+
+      const standardContent = `
         <div class="topbar">
           <div class="orden-numero">${numeroOrden}</div>
           <div class="cliente">${cliente}</div>
@@ -365,6 +428,8 @@ export class OrdenPdfService {
             <div class="row2">
               ${renderField('Cantidad:', cantidadValue, 'cantidad-field')}
               ${buildFormatoHtml(variant)}
+              ${isOffsetLabel && variant === 'general' ? renderField('Lugar Entrega:', lugarEntrega) : ''}
+              ${isOffsetLabel && variant === 'general' ? renderField('Ciudad:', ciudad) : ''}
             </div>
           </div>
 
@@ -372,6 +437,11 @@ export class OrdenPdfService {
             ${rightColumnContent}
           </div>
         </div>
+      `;
+
+      return `
+      <div class="label ${variant}${isOffsetLabel ? ' offset' : ''}">
+        ${isOffsetLabel && variant === 'general' ? offsetGeneralContent : standardContent}
       </div>
     `;
     };
@@ -380,7 +450,7 @@ export class OrdenPdfService {
     const miniEtiquetas = Array.from({ length: totalMini }, (_, index) => buildSingleLabel('mini', index)).join('');
 
     return `<!DOCTYPE html>
-      <html lang="es">
+      <html lang="es" class="${isOffsetLabel ? 'offset-label-pdf' : ''}">
         <head>
           <meta charset="UTF-8" />
           <style>
@@ -413,6 +483,11 @@ export class OrdenPdfService {
               gap: 0;
               background: #f3f3f3;
             }
+            .offset-label-pdf,
+            .offset-label-pdf body,
+            .offset-label-pdf .sheet {
+              background: #ffffff;
+            }
             .label {
               width: 95mm;
               height: 65mm;
@@ -425,6 +500,236 @@ export class OrdenPdfService {
               padding: 0;
               page-break-inside: avoid;
               break-inside: avoid;
+            }
+            .label.general.offset {
+              width: 150mm;
+              height: 90mm;
+              border: 1.2px solid #1e3a5f;
+              border-radius: 2mm;
+            }
+            .offset-header {
+              display: grid;
+              grid-template-columns: 0.9fr 1fr 1fr;
+              align-items: center;
+              gap: 3mm;
+              flex: 0 0 12mm;
+              padding: 1.5mm 3mm;
+              background: #f1f5f9;
+              border-bottom: 1.2px solid #1e3a5f;
+            }
+            .offset-header-field {
+              display: flex;
+              flex-direction: column;
+              min-width: 0;
+              gap: 0.5mm;
+              color: #1e3a5f;
+              font-size: 14px;
+              overflow-wrap: anywhere;
+            }
+            .offset-header-title {
+              color: #64748b;
+              font-size: 10px;
+              font-weight: 700;
+              letter-spacing: 0.06em;
+              text-transform: uppercase;
+            }
+            .offset-code {
+              padding-left: 2mm;
+              border-left: 1px solid #cbd5e1;
+            }
+            .offset-brand {
+              display: flex;
+              align-items: center;
+              justify-content: flex-end;
+              min-width: 0;
+            }
+            .offset-brand img {
+              width: 34mm;
+              height: 8mm;
+              max-width: 100%;
+              object-fit: contain;
+            }
+            .offset-product {
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: space-evenly;
+              gap: 0;
+              flex: 0 0 17mm;
+              padding: 0.4mm 3mm;
+              border-bottom: 1px solid #cbd5e1;
+            }
+            .offset-client,
+            .offset-product-name {
+              display: flex;
+              flex-direction: row;
+              align-items: baseline;
+              justify-content: center;
+              width: 100%;
+              min-width: 0;
+              max-width: 100%;
+              gap: 1.5mm;
+              text-align: center;
+            }
+            .offset-client .offset-header-title,
+            .offset-product-name .offset-header-title {
+              flex: 0 0 auto;
+              white-space: nowrap;
+            }
+            .offset-client strong {
+              display: block;
+              flex: 0 1 auto;
+              max-width: calc(100% - 20mm);
+              min-width: 0;
+              color: #1e3a5f;
+              font-size: 26px;
+              white-space: nowrap;
+              overflow-wrap: normal;
+              word-break: normal;
+              text-align: center;
+            }
+            .offset-product-name {
+              text-align: center;
+            }
+            .offset-product-name strong {
+              display: block;
+              flex: 0 1 auto;
+              max-width: calc(100% - 20mm);
+              min-width: 0;
+              color: #123253;
+              font-size: 29px;
+              line-height: 1.1;
+              white-space: nowrap;
+              overflow-wrap: normal;
+              word-break: normal;
+              text-transform: uppercase;
+              text-align: center;
+            }
+            .offset-size {
+              flex: 0 0 auto;
+              color: #475569;
+              font-size: 10px;
+              white-space: nowrap;
+            }
+            .offset-details {
+              display: grid;
+              grid-template-columns: 1fr 1.05fr 1fr;
+              flex: 1;
+              min-height: 0;
+              gap: 2mm;
+              padding: 2mm 2.5mm 1.5mm;
+            }
+            .offset-section {
+              display: flex;
+              flex-direction: column;
+              min-width: 0;
+              min-height: 0;
+              gap: 0.7mm;
+              padding: 1.3mm;
+              overflow: hidden;
+              border: 1px solid #d5dfe8;
+              border-radius: 1.5mm;
+              background: #ffffff;
+            }
+            .offset-section .field {
+              display: flex;
+              flex-direction: column;
+              align-items: flex-start;
+              justify-content: center;
+              flex: 0 0 auto;
+              min-width: 0;
+              min-height: 5.5mm;
+              gap: 0.2mm;
+              padding: 0.5mm 0.8mm;
+            }
+            .offset-section .title {
+              color: #64748b;
+              font-size: 10px;
+              font-weight: 700;
+              letter-spacing: 0.03em;
+              text-transform: uppercase;
+            }
+            .offset-section .value {
+              color: #161f2b;
+              font-size: 20px;
+              font-weight: 700;
+              line-height: 1.15;
+              overflow-wrap: anywhere;
+              word-break: break-word;
+            }
+            .offset-section .field.cantidad-field {
+              min-height: 8mm;
+            }
+            .label.general.offset .offset-section .field.cantidad-field > .value {
+              color: #123253;
+              font-size: 30px;
+            }
+            .offset-section .field.lote-field > .value,
+            .offset-section .field.fecha-elaboracion-field > .value,
+            .offset-section .field.fecha-caducidad-field > .value {
+              font-size: 23px;
+            }
+            .offset-format-title {
+              margin-top: 0.5mm;
+              color: #64748b;
+              font-size: 10px;
+              font-weight: 700;
+              letter-spacing: 0.03em;
+              text-transform: uppercase;
+            }
+            .offset-section .formato-row {
+              margin: 0;
+              gap: 1.5mm;
+            }
+            .offset-section .formato-title {
+              font-size: 10px;
+            }
+            .offset-section .formato-boxes {
+              gap: 0.7mm;
+            }
+            .offset-section .formato-box {
+              min-height: 5mm;
+              padding: 0.3mm 0.8mm;
+              border-color: #94a3b8;
+              background: #f8fafc;
+              font-size: 11px;
+            }
+            .offset-section .formato-x {
+              padding-bottom: 2mm;
+              font-size: 14px;
+            }
+            .offset-empty-format {
+              padding: 1mm 0;
+              color: #64748b;
+              font-size: 10px;
+            }
+            .offset-box-number {
+              display: flex;
+              align-items: baseline;
+              justify-content: space-between;
+              gap: 1mm;
+              margin-top: auto;
+              padding: 1mm;
+              border-radius: 1mm;
+              background: #f1f5f9;
+              color: #1e3a5f;
+              font-size: 12px;
+            }
+            .offset-box-number strong {
+              font-size: 15px;
+            }
+            .label-note {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              flex: 0 0 6mm;
+              gap: 1mm;
+              margin: 0 3mm;
+              padding: 0.5mm 0;
+              border-top: 1px solid #cbd5e1;
+              color: #334155;
+              font-size: 9.5px;
+              text-align: center;
             }
             .label.mini {
               width: 63mm;
@@ -710,6 +1015,20 @@ export class OrdenPdfService {
         </head>
         <body>
           <div class="sheet">${generalEtiquetas}${miniEtiquetas}</div>
+          <script>
+            (() => {
+              const fitSingleLine = (element) => {
+                let fontSize = Number.parseFloat(window.getComputedStyle(element).fontSize);
+                element.style.fontSize = fontSize + 'px';
+                while (element.scrollWidth > element.clientWidth && fontSize > 4) {
+                  fontSize = Math.max(4, fontSize - 0.5);
+                  element.style.fontSize = fontSize + 'px';
+                }
+              };
+              document.querySelectorAll('.offset-label-pdf .offset-client strong, .offset-label-pdf .offset-product-name strong')
+                .forEach(fitSingleLine);
+            })();
+          </script>
         </body>
       </html>`;
   }

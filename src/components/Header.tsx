@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTheme } from "../hooks/useTheme";
+import { currentUserHasRole } from "../lib/userRoles";
 import "../styles/Header.css";
 
 interface Usuario {
@@ -29,13 +30,14 @@ const Header: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const showMenuButton = location.pathname !== '/' && location.pathname !== '/welcome';
   const nombre = localStorage.getItem("nombre") || "Usuario";
-  const rol = localStorage.getItem("rol") || "";
   const apiUrl = import.meta.env.VITE_API_URL;
 
   // Cerrar sesión
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("rol");
+    localStorage.removeItem("roles");
+    localStorage.removeItem("user");
     localStorage.removeItem("nombre");
     navigate("/", { replace: true });
     window.location.reload();
@@ -193,7 +195,7 @@ const Header: React.FC = () => {
               >
                 Ingresar reportes diarios
               </button>
-              {rol?.toLowerCase() === 'admin' && (
+              {currentUserHasRole('admin') && (
                 <button
                   className="dropdown-item"
                   onClick={() => { setSettingsOpen(false); navigate('/admin/usuarios'); }}

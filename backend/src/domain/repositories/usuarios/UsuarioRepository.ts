@@ -7,6 +7,7 @@ export interface CreateUsuarioRepositoryInput {
   nombre: string;
   apellido: string | null;
   rol: string;
+  roles_adicionales: number[];
   area_ids: number[];
   email_personal: string | null;
   email_config: string;
@@ -38,6 +39,7 @@ export interface UpdateUsuarioRepositoryInput {
   nombre: string;
   apellido: string | null;
   rol: string;
+  roles_adicionales?: number[];
   area_ids: number[];
   activo: boolean;
   password_hash: string | null;

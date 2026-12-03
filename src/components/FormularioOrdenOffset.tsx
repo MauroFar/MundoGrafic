@@ -68,8 +68,10 @@ export const calcularMaterialAdicionalOffset = (
 ): MaterialAdicionalOffset => {
   const cantidadNumerica = parseFloat(String(cantidad).replace(/[^0-9.,]/g, '').replace(',', '.')) || 0;
   const cabidaCorte = parseInt(material.cabida_corte, 10) || 0;
-  const cantidadPliegosCalculada = cantidadNumerica > 0 && cabidaCorte > 0
-    ? Math.ceil(cantidadNumerica / cabidaCorte)
+  const cabidaImpresion = parseInt(material.cabida_imp_formato, 10) || 0;
+  const ejemplaresPorPliegoGrande = cabidaCorte * cabidaImpresion;
+  const cantidadPliegosCalculada = cantidadNumerica > 0 && ejemplaresPorPliegoGrande > 0
+    ? Math.ceil(cantidadNumerica / ejemplaresPorPliegoGrande)
     : 0;
   const cantidadPliegos = material.cantidad_pliegos_compra || (cantidadPliegosCalculada ? String(cantidadPliegosCalculada) : '');
   const exceso = parseInt(material.exceso, 10) || 0;
@@ -79,7 +81,6 @@ export const calcularMaterialAdicionalOffset = (
   const totalPliegosNumero = parseInt(totalPliegos, 10) || 0;
   const formatosImprimirCalculados = totalPliegosNumero > 0 && cabidaCorte > 0 ? totalPliegosNumero * cabidaCorte : 0;
   const formatosImprimir = material.formatos_a_imprimir || (formatosImprimirCalculados ? String(formatosImprimirCalculados) : '');
-  const cabidaImpresion = parseInt(material.cabida_imp_formato, 10) || 0;
   const formatosImprimirNumero = parseInt(formatosImprimir, 10) || 0;
   const totalImpresionCalculado = formatosImprimirNumero > 0 && cabidaImpresion > 0
     ? formatosImprimirNumero * cabidaImpresion
@@ -306,7 +307,7 @@ const MaterialAdicionalOffsetCard: React.FC<{
 
   const cambiarCampo = (campo: keyof MaterialAdicionalOffset, valor: string) => {
     const actualizado = { ...material, [campo]: valor };
-    if (campo === 'cabida_corte') {
+    if (campo === 'cabida_corte' || campo === 'cabida_imp_formato') {
       actualizado.cantidad_pliegos_compra = '';
       actualizado.total_pliegos = '';
       actualizado.formatos_a_imprimir = '';
@@ -323,8 +324,6 @@ const MaterialAdicionalOffsetCard: React.FC<{
       actualizado.formatos_a_imprimir = '';
       actualizado.total_impresion = '';
     } else if (campo === 'formatos_a_imprimir') {
-      actualizado.total_impresion = '';
-    } else if (campo === 'cabida_imp_formato') {
       actualizado.total_impresion = '';
     }
     onChange(actualizado);

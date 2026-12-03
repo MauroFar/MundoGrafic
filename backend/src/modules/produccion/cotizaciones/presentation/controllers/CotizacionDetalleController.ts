@@ -31,7 +31,11 @@ export class CotizacionDetalleController {
       return res.json(detalle);
     } catch (error: any) {
       const message = error?.message || "Error al insertar detalle de cotización";
-      if (message.startsWith("Faltan") || message.startsWith("Debe agregar")) {
+      if (
+        message.startsWith("Faltan")
+        || message.startsWith("Debe agregar")
+        || message.startsWith("Los datos del cotizador")
+      ) {
         return res.status(400).json({ error: message });
       }
 
@@ -57,6 +61,7 @@ export class CotizacionDetalleController {
         || message.startsWith("Falta")
         || message.startsWith("Cada detalle")
         || message.startsWith("Faltan")
+        || message.startsWith("Los datos del cotizador")
       ) {
         return res.status(400).json({ error: message });
       }

@@ -4,6 +4,7 @@ import { FaEdit, FaTrash, FaDownload, FaEnvelope, FaEye, FaTimes, FaUser, FaCale
 import { toast } from 'react-toastify';
 import { usePermisos } from '../../hooks/usePermisos';
 import GenerarEtiquetasModal from '../../components/GenerarEtiquetasModal';
+import GenerarEtiquetasOffsetModal from '../../components/GenerarEtiquetasOffsetModal';
 
 interface OrdenTrabajo {
   id: number;
@@ -288,7 +289,9 @@ const OrdenesVer: React.FC = () => {
         throw new Error(errText || 'Error al obtener detalle de la orden');
       }
       const data = await response.json();
-      const productos = data?.detalle?.productos_digital || [];
+      const productos = data?.tipo_orden === 'digital'
+        ? data?.detalle?.productos_digital || []
+        : data?.detalle?.productos_offset || [];
       setOrdenParaEtiquetas(data);
 
       if (productos.length > 1) {
@@ -1190,7 +1193,7 @@ const OrdenesVer: React.FC = () => {
               {productosParaSeleccionEtiquetas.map((p, idx) => (
                 <div key={idx} className="flex items-center justify-between border rounded p-3">
                   <div>
-                    <div className="font-medium">{p.producto || p.descripcion || `Producto ${idx + 1}`}</div>
+                    <div className="font-medium">{p.producto || p.concepto || p.descripcion || `Producto ${idx + 1}`}</div>
                     <div className="text-sm text-gray-600">Cantidad: {p.cantidad || 'N/A'}</div>
                   </div>
                   <div>
@@ -1211,15 +1214,27 @@ const OrdenesVer: React.FC = () => {
         </div>
       )}
 
-      <GenerarEtiquetasModal
-        orden={ordenParaEtiquetas}
-        producto={ordenParaEtiquetas?.productoSeleccionado || null}
-        isOpen={showEtiquetasModal}
-        onClose={() => {
-          setShowEtiquetasModal(false);
-          setOrdenParaEtiquetas(null);
-        }}
-      />
+      {ordenParaEtiquetas?.tipo_orden === 'digital' ? (
+        <GenerarEtiquetasModal
+          orden={ordenParaEtiquetas}
+          producto={ordenParaEtiquetas?.productoSeleccionado || null}
+          isOpen={showEtiquetasModal}
+          onClose={() => {
+            setShowEtiquetasModal(false);
+            setOrdenParaEtiquetas(null);
+          }}
+        />
+      ) : (
+        <GenerarEtiquetasOffsetModal
+          orden={ordenParaEtiquetas}
+          producto={ordenParaEtiquetas?.productoSeleccionado || null}
+          isOpen={showEtiquetasModal}
+          onClose={() => {
+            setShowEtiquetasModal(false);
+            setOrdenParaEtiquetas(null);
+          }}
+        />
+      )}
 
       {modalActualizarEstadoId && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">

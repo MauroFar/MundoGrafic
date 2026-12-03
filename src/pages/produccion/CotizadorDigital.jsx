@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   obtenerMaterialesDigitales,
@@ -32,7 +32,7 @@ const bloquearScrollNumero = (event) => {
 };
 
 const validarMargenBase = (valor) => {
-  const numero = Number(valor ?? 0);
+  const numero = Number(valor);
   if (Number.isFinite(numero) && numero < MARGEN_MINIMO) {
     return false;
   }
@@ -52,10 +52,12 @@ const getTipoCobroLabel = (tipo) => {
   }
 };
 
+const obtenerValorBaseItem = (item) =>
+  toNumber(item?.costo_unitario ?? item?.precio ?? item?.costo_fijo ?? 0);
+
 const calcularValorItem = (item, metros) => {
   const tipo = (item?.tipo_cobro || 'metro').toLowerCase();
-  const valorBase =
-    toNumber(item?.costo_unitario ?? item?.precio ?? item?.costo_fijo ?? 0);
+  const valorBase = obtenerValorBaseItem(item);
 
   if (tipo === 'fijo') return valorBase;
   if (tipo === 'millar') return valorBase * (toNumber(metros) / 1000);
@@ -68,8 +70,64 @@ const redondearDecimalAEntero = (valor) => {
   return Math.floor(numero);
 };
 
-const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) => {
+const restaurarCatalogoDesdeSnapshot = (catalogo, itemsGuardados, campoNombre, campoPrecio, tipoProductoId) => {
+  if (!Array.isArray(itemsGuardados) || itemsGuardados.length === 0) return catalogo;
+
+  const itemsGuardadosPorId = new Map(
+    itemsGuardados
+      .filter((item) => item?.id !== undefined && item?.id !== null)
+      .map((item) => [String(item.id), item]),
+  );
+  const itemsRestaurados = catalogo.map((item) => {
+    const guardado = itemsGuardadosPorId.get(String(item.id));
+    if (!guardado) return item;
+
+    const valorGuardado = Number(guardado.valor_base);
+    const valorBase = Number.isFinite(valorGuardado) ? valorGuardado : obtenerValorBaseItem(item);
+    itemsGuardadosPorId.delete(String(item.id));
+
+    return {
+      ...item,
+      [campoNombre]: guardado.nombre ?? item[campoNombre],
+      [campoPrecio]: valorBase,
+      costo_unitario: valorBase,
+      precio: valorBase,
+      costo_fijo: valorBase,
+      categoria: guardado.categoria ?? item.categoria ?? null,
+      tipo_cobro: guardado.tipo_cobro || item.tipo_cobro,
+      tipo_producto_ids: [...new Set([...(item.tipo_producto_ids || []).map(Number), tipoProductoId])],
+    };
+  });
+
+  itemsGuardadosPorId.forEach((guardado) => {
+    const valorGuardado = Number(guardado.valor_base);
+    const valorBase = Number.isFinite(valorGuardado) ? valorGuardado : 0;
+    itemsRestaurados.push({
+      id: guardado.id,
+      [campoNombre]: guardado.nombre || 'Costo guardado',
+      [campoPrecio]: valorBase,
+      costo_unitario: valorBase,
+      precio: valorBase,
+      costo_fijo: valorBase,
+      categoria: guardado.categoria ?? null,
+      tipo_cobro: guardado.tipo_cobro || 'metro',
+      tipo_producto_ids: [tipoProductoId],
+      estado: 'Activo',
+    });
+  });
+
+  return itemsRestaurados;
+};
+
+const crearMapaSelecciones = (items = []) => Object.fromEntries(
+  (Array.isArray(items) ? items : [])
+    .filter((item) => item?.id !== undefined && item?.id !== null)
+    .map((item) => [String(item.id), Boolean(item.incluido)]),
+);
+
+const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, initialData = null }) => {
   const navigate = useNavigate();
+  const omitirSincronizacionMargenRef = useRef(false);
   const [tiposProducto, setTiposProducto] = useState([]);
   const [materiales, setMateriales] = useState([]);
   const [procesos, setProcesos] = useState([]);
@@ -106,20 +164,130 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
         ]);
 
         const tiposActivos = (tiposProductoData || []).filter((item) => item.activo !== false);
-        setTiposProducto(tiposActivos);
-        setMateriales((materialesData || []).filter((item) => item.estado === 'Activo'));
-        setProcesos((procesosData || []).filter((item) => item.estado === 'Activo'));
-        setOperativos((operativosData || []).filter((item) => item.estado === 'Activo'));
+        const snapshotProductoId = Number(initialData?.producto?.id);
+        const tiposProductoRestaurados = [...tiposActivos];
+        const indiceProductoRestaurado = tiposProductoRestaurados.findIndex(
+          (item) => Number(item.id) === snapshotProductoId,
+        );
+        if (snapshotProductoId > 0) {
+          if (indiceProductoRestaurado >= 0 && initialData?.producto?.nombre) {
+            tiposProductoRestaurados[indiceProductoRestaurado] = {
+              ...tiposProductoRestaurados[indiceProductoRestaurado],
+              nombre: initialData.producto.nombre,
+            };
+          } else if (indiceProductoRestaurado < 0) {
+            tiposProductoRestaurados.push({
+              id: snapshotProductoId,
+              nombre: initialData?.producto?.nombre || 'Producto guardado',
+              activo: true,
+            });
+          }
+        }
+        const materialesOrdenados = [...(materialesData || [])]
+          .filter((item) => item.estado === 'Activo')
+          .sort((a, b) => Number(a.orden ?? 9999) - Number(b.orden ?? 9999) || String(a.nombre || '').localeCompare(String(b.nombre || '')));
+        const procesosOrdenados = [...(procesosData || [])]
+          .filter((item) => item.estado === 'Activo')
+          .sort((a, b) => Number(a.orden ?? 9999) - Number(b.orden ?? 9999) || String(a.nombre || '').localeCompare(String(b.nombre || '')));
+        const operativosOrdenados = [...(operativosData || [])]
+          .filter((item) => item.estado === 'Activo')
+          .sort((a, b) => Number(a.orden ?? 9999) - Number(b.orden ?? 9999) || String(a.concepto || '').localeCompare(String(b.concepto || '')));
+
+        setTiposProducto(tiposProductoRestaurados);
+        setMateriales(restaurarCatalogoDesdeSnapshot(
+          materialesOrdenados,
+          initialData?.materiales,
+          'nombre',
+          'costo_unitario',
+          snapshotProductoId,
+        ));
+        setProcesos(restaurarCatalogoDesdeSnapshot(
+          procesosOrdenados,
+          initialData?.procesos,
+          'nombre',
+          'precio',
+          snapshotProductoId,
+        ));
+        setOperativos(restaurarCatalogoDesdeSnapshot(
+          operativosOrdenados,
+          initialData?.costos_operativos,
+          'concepto',
+          'costo_fijo',
+          snapshotProductoId,
+        ));
         const margenesOrdenados = [...((configData?.margenes || []) || [])].sort((a, b) => Number(a.orden || 0) - Number(b.orden || 0) || String(a.nombre || '').localeCompare(String(b.nombre || '')));
         const plazosOrdenados = [...((configData?.plazos || []) || [])].sort((a, b) => Number(a.orden || 0) - Number(b.orden || 0) || Number(a.dias || 0) - Number(b.dias || 0));
+        const margenGuardado = initialData?.resumen?.margen;
+        const margenGuardadoId = Number(margenGuardado?.id);
+        const porcentajeMargenGuardado = Number(margenGuardado?.porcentaje);
+        const margenesRestaurados = [...margenesOrdenados];
+        const indiceMargenGuardado = margenesRestaurados.findIndex(
+          (item) => Number(item.id) === margenGuardadoId,
+        );
+        if (Number.isFinite(margenGuardadoId) && margenGuardadoId > 0) {
+          if (indiceMargenGuardado >= 0) {
+            margenesRestaurados[indiceMargenGuardado] = {
+              ...margenesRestaurados[indiceMargenGuardado],
+              nombre: margenGuardado?.nombre || margenesRestaurados[indiceMargenGuardado].nombre,
+            };
+          } else {
+            margenesRestaurados.push({
+              id: margenGuardadoId,
+              nombre: margenGuardado?.nombre || 'Margen guardado',
+              porcentaje: Number.isFinite(porcentajeMargenGuardado) ? porcentajeMargenGuardado : 30,
+              activo: true,
+              orden: margenesRestaurados.length + 1,
+            });
+          }
+        }
         const margenPorDefecto = margenesOrdenados.find((item) => item.activo) || margenesOrdenados[0];
         const plazoPorDefecto = { dias: 0, nombre: 'Contado', recargo_porcentaje: 0 };
 
-        const margenBase = margenesOrdenados.length ? margenesOrdenados : [{ id: 'default-margen', nombre: 'Margen base', porcentaje: 30, activo: true, orden: 1 }];
-        const plazosBase = plazosOrdenados.length ? plazosOrdenados : [{ id: 'contado', nombre: 'Contado', dias: 0, recargo_porcentaje: 0, activo: true, orden: 0 }];
+        const margenBase = margenesRestaurados.length ? margenesRestaurados : [{ id: 'default-margen', nombre: 'Margen base', porcentaje: 30, activo: true, orden: 1 }];
+        const creditoGuardado = initialData?.resumen?.credito;
+        const diasCreditoGuardados = Number(creditoGuardado?.dias);
+        const plazosRestaurados = [...plazosOrdenados];
+        const plazoGuardadoPorId = plazosRestaurados.find(
+          (item) => String(item.id) === String(creditoGuardado?.id),
+        );
+        const plazoGuardadoPorDias = plazosRestaurados.find(
+          (item) => Number(item.dias) === diasCreditoGuardados,
+        );
+        const indicePlazoGuardado = plazosRestaurados.findIndex(
+          (item) => String(item.id) === String(creditoGuardado?.id)
+            || Number(item.dias) === diasCreditoGuardados,
+        );
+        if (creditoGuardado && indicePlazoGuardado >= 0) {
+          plazosRestaurados[indicePlazoGuardado] = {
+            ...plazosRestaurados[indicePlazoGuardado],
+            nombre: creditoGuardado.nombre || plazosRestaurados[indicePlazoGuardado].nombre,
+          };
+        }
+        if (
+          creditoGuardado
+          && diasCreditoGuardados !== 0
+          && !plazoGuardadoPorId
+          && !plazoGuardadoPorDias
+        ) {
+          plazosRestaurados.push({
+            id: creditoGuardado.id ?? `plazo-${diasCreditoGuardados}`,
+            nombre: creditoGuardado.nombre || `${diasCreditoGuardados} días`,
+            dias: diasCreditoGuardados,
+            recargo_porcentaje: Number(creditoGuardado.recargo_porcentaje) || 0,
+            activo: true,
+            orden: plazosRestaurados.length + 1,
+          });
+        }
+        const plazosBase = plazosRestaurados.length ? plazosRestaurados : [{ id: 'contado', nombre: 'Contado', dias: 0, recargo_porcentaje: 0, activo: true, orden: 0 }];
 
         setConfiguracion({ margenes: margenBase, plazos: plazosBase });
-        if (margenPorDefecto) {
+        if (margenGuardado && Number.isFinite(porcentajeMargenGuardado)) {
+          if (margenGuardado.id !== undefined && margenGuardado.id !== null && Number.isFinite(margenGuardadoId)) {
+            setMargenSeleccionadoId(margenGuardadoId);
+          }
+          setMargenPreview(porcentajeMargenGuardado);
+          omitirSincronizacionMargenRef.current = true;
+        } else if (margenPorDefecto) {
           setMargenSeleccionadoId(Number(margenPorDefecto.id));
           setMargenPreview(Number(margenPorDefecto.porcentaje ?? 30));
         } else {
@@ -129,11 +297,46 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
         const overridesIniciales = Object.fromEntries(
           plazosBase.map((item) => [String(item.id), Number(item.recargo_porcentaje ?? 0)])
         );
+        const plazoSeleccionadoGuardado = plazosRestaurados.find(
+          (item) => String(item.id) === String(creditoGuardado?.id),
+        ) || plazosRestaurados.find((item) => Number(item.dias) === diasCreditoGuardados);
+        const idOverrideGuardado = diasCreditoGuardados === 0
+          ? 'contado'
+          : (plazoSeleccionadoGuardado?.id ?? creditoGuardado?.id);
+        const recargoGuardado = Number(creditoGuardado?.recargo_porcentaje);
+        if (creditoGuardado && idOverrideGuardado !== undefined && Number.isFinite(recargoGuardado)) {
+          overridesIniciales[String(idOverrideGuardado)] = recargoGuardado;
+        }
         setPlazoOverrides(overridesIniciales);
-        setDiasCredito(Number(plazoPorDefecto?.dias ?? 0));
+        setDiasCredito(creditoGuardado ? diasCreditoGuardados : Number(plazoPorDefecto?.dias ?? 0));
 
-        if (tiposActivos.length > 0) {
+        if (snapshotProductoId > 0) {
+          setProductoSeleccionado(String(snapshotProductoId));
+        } else if (tiposActivos.length > 0) {
           setProductoSeleccionado(String(tiposActivos[0].id));
+        }
+        if (initialData) {
+          setCantidad(String(initialData.cantidad ?? ''));
+          setSelecciones({
+            materiales: crearMapaSelecciones(initialData.materiales),
+            procesos: crearMapaSelecciones(initialData.procesos),
+            operativos: crearMapaSelecciones(initialData.costos_operativos),
+          });
+          const medidasGuardadas = initialData.cabida?.medidas;
+          if (medidasGuardadas && typeof medidasGuardadas === 'object' && !Array.isArray(medidasGuardadas)) {
+            setCabidaInputs((prev) => ({
+              ...prev,
+              anchoEtiqueta: medidasGuardadas.anchoEtiqueta ?? prev.anchoEtiqueta,
+              altoEtiqueta: medidasGuardadas.altoEtiqueta ?? prev.altoEtiqueta,
+              anchoImpresion: medidasGuardadas.anchoImpresion ?? prev.anchoImpresion,
+              largoMaterial: medidasGuardadas.largoMaterial ?? prev.largoMaterial,
+              separacionAncho: medidasGuardadas.separacionAncho ?? prev.separacionAncho,
+              separacionAvance: medidasGuardadas.separacionAvance ?? prev.separacionAvance,
+            }));
+          }
+          if (initialData.cabida?.metros_excedente !== undefined) {
+            setMetrosExcedenteManual(String(initialData.cabida.metros_excedente));
+          }
         }
       } catch (error) {
         console.error('Error cargando cotizador digital:', error);
@@ -143,7 +346,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
     };
 
     cargarDatos();
-  }, []);
+  }, [initialData]);
 
   const margenesDisponibles = useMemo(
     () => [...(configuracion?.margenes || [])].sort((a, b) => Number(a.orden || 0) - Number(b.orden || 0) || String(a.nombre || '').localeCompare(String(b.nombre || ''))),
@@ -159,11 +362,18 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
 
   useEffect(() => {
     if (margenSeleccionado) {
+      if (omitirSincronizacionMargenRef.current) {
+        omitirSincronizacionMargenRef.current = false;
+        return;
+      }
       setMargenPreview(Number(margenSeleccionado.porcentaje ?? 30));
     }
   }, [margenSeleccionado]);
 
-  const margenActivo = useMemo(() => Number(margenPreview ?? margenSeleccionado?.porcentaje ?? 30), [margenPreview, margenSeleccionado]);
+  const margenActivo = useMemo(
+    () => Number(margenPreview === '' ? (margenSeleccionado?.porcentaje ?? MARGEN_MINIMO) : (margenPreview ?? margenSeleccionado?.porcentaje ?? MARGEN_MINIMO)),
+    [margenPreview, margenSeleccionado],
+  );
 
   const productoIdSeleccionado = Number(productoSeleccionado || 0);
   const cantidadNumero = Number(cantidad || 0);
@@ -186,28 +396,29 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
   useEffect(() => {
     if (!productoIdSeleccionado) return;
 
+    const esProductoRestaurado = Number(initialData?.producto?.id) === productoIdSeleccionado;
     setSelecciones((prev) => {
       const next = { materiales: { ...(prev.materiales || {}) }, procesos: { ...(prev.procesos || {}) }, operativos: { ...(prev.operativos || {}) } };
 
       materialesDelProducto.forEach((item) => {
         const nombre = String(item?.nombre || item?.concepto || '');
         const esArranque = /arranque/i.test(nombre);
-        if (next.materiales[item.id] === undefined) next.materiales[item.id] = esArranque;
+        if (next.materiales[item.id] === undefined) next.materiales[item.id] = !esProductoRestaurado && esArranque;
       });
       procesosDelProducto.forEach((item) => {
         const nombre = String(item?.nombre || item?.concepto || '');
         const esArranque = /arranque/i.test(nombre);
-        if (next.procesos[item.id] === undefined) next.procesos[item.id] = esArranque;
+        if (next.procesos[item.id] === undefined) next.procesos[item.id] = !esProductoRestaurado && esArranque;
       });
       operativosDelProducto.forEach((item) => {
         const nombre = String(item?.nombre || item?.concepto || '');
         const esArranque = /arranque/i.test(nombre);
-        if (next.operativos[item.id] === undefined) next.operativos[item.id] = esArranque;
+        if (next.operativos[item.id] === undefined) next.operativos[item.id] = !esProductoRestaurado && esArranque;
       });
 
       return next;
     });
-  }, [productoIdSeleccionado, materialesDelProducto, procesosDelProducto, operativosDelProducto]);
+  }, [productoIdSeleccionado, materialesDelProducto, procesosDelProducto, operativosDelProducto, initialData]);
 
   const toggleSeleccion = (tipo, id) => {
     setSelecciones((prev) => ({
@@ -316,6 +527,69 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
   const valorUnitarioConCredito = cantidadNumero > 0 ? roundNumber(precioTotalConCredito / cantidadNumero, 4) : 0;
   const totalFinal = precioTotalConCredito;
 
+  const crearDatosCotizadorDigital = (cantidadCotizada, valorUnitarioCotizado, totalCotizado) => ({
+    version: 1,
+    producto: {
+      id: productoIdSeleccionado || null,
+      nombre: tiposProducto.find((item) => Number(item.id) === productoIdSeleccionado)?.nombre || 'Cotizador digital',
+    },
+    cantidad: cantidadCotizada,
+    cabida: {
+      medidas: Object.fromEntries(
+        Object.entries(cabidaInputs).map(([key, value]) => [key, Number(value || 0)]),
+      ),
+      metros_excedente: Number(metrosExcedenteManual || 0),
+      calculo: cabidaCalculada,
+    },
+    materiales: materialesDelProducto.map((item) => ({
+      id: item.id,
+      nombre: item.nombre,
+      tipo_cobro: item.tipo_cobro || 'metro',
+      valor_base: obtenerValorBaseItem(item),
+      incluido: selecciones.materiales[item.id] !== false,
+      total: roundNumber(calcularValorItem(item, metrosParaCostos), 4),
+    })),
+    procesos: procesosDelProducto.map((item) => ({
+      id: item.id,
+      nombre: item.nombre,
+      categoria: item.categoria || null,
+      tipo_cobro: item.tipo_cobro || 'metro',
+      valor_base: obtenerValorBaseItem(item),
+      incluido: selecciones.procesos[item.id] !== false,
+      total: roundNumber(calcularValorItem(item, metrosParaCostos), 4),
+    })),
+    costos_operativos: operativosDelProducto.map((item) => ({
+      id: item.id,
+      nombre: item.concepto,
+      tipo_cobro: item.tipo_cobro || 'metro',
+      valor_base: obtenerValorBaseItem(item),
+      incluido: selecciones.operativos[item.id] !== false,
+      total: roundNumber(calcularValorItem(item, metrosParaCostos), 4),
+    })),
+    resumen: {
+      subtotal_materiales: roundNumber(materialTotal, 4),
+      subtotal_procesos: roundNumber(procesoTotal, 4),
+      subtotal_costos_operativos: roundNumber(operativoTotal, 4),
+      subtotal: roundNumber(subtotal, 4),
+      margen: {
+        id: margenSeleccionado?.id ?? null,
+        nombre: margenSeleccionado?.nombre || 'Margen base',
+        porcentaje: margenActivo,
+        valor: roundNumber(margenCalculado, 4),
+      },
+      subtotal_con_margen: roundNumber(subtotalConMargen, 4),
+      credito: {
+        id: plazoSeleccionado?.id ?? null,
+        nombre: plazoSeleccionado?.nombre || 'Contado',
+        dias: Number(diasCredito || 0),
+        recargo_porcentaje: recargoCredito,
+        valor: roundNumber(totalFinal - subtotalConMargen, 2),
+      },
+      total: totalCotizado,
+      valor_unitario: valorUnitarioCotizado,
+    },
+  });
+
   const opcionesPago = useMemo(() => {
     const base = [{
       id: 'contado',
@@ -337,12 +611,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
   }, [creditTerms, plazoOverrides, subtotalConMargen]);
 
   const actualizarMargenLocal = (margenId, porcentaje) => {
-    const valor = Number(porcentaje || 0);
-    if (Number.isFinite(valor) && valor < MARGEN_MINIMO) {
-      setWarningModal({ isOpen: true, message: 'El margen base establecido es de 30%. No se permite un valor menor.' });
-      return;
-    }
-    setMargenPreview(valor);
+    setMargenPreview(porcentaje);
     setMargenSeleccionadoId(Number(margenId));
   };
 
@@ -355,21 +624,38 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
   };
 
   const handleApplyCotizador = () => {
+    const procesosSinCategoria = procesosIncluidos.filter(
+      (item) => !['impresion', 'terminado', 'otro'].includes(String(item.categoria || '').toLowerCase()),
+    );
+    if (procesosSinCategoria.length > 0) {
+      setWarningModal({
+        isOpen: true,
+        message: `Clasifica estos procesos como Impresión, Terminado u Otros en Administración > Parámetros de costos antes de aplicar: ${procesosSinCategoria.map((item) => item.nombre).join(', ')}.`,
+      });
+      return;
+    }
+
     const cantidadAplicar = Number(cantidad || 0);
     const cantidadFinal = cantidadAplicar > 0 ? cantidadAplicar : 1;
     const valorUnitarioAplicado = roundNumber(valorUnitarioConCredito || 0, 4);
     const totalAplicado = roundNumber(cantidadFinal * valorUnitarioAplicado, 2);
+    const cotizadorDigital = crearDatosCotizadorDigital(
+      cantidadFinal,
+      valorUnitarioAplicado,
+      totalAplicado,
+    );
 
     if (typeof onApply === 'function') {
       onApply({
         cantidad: cantidadFinal,
         valor_unitario: valorUnitarioAplicado,
         valor_total: totalAplicado,
+        cotizador_digital: cotizadorDigital,
       });
       return;
     }
 
-    const productoNombre = tiposProducto.find((item) => Number(item.id) === productoIdSeleccionado)?.nombre || 'Cotizador digital';
+    const productoNombre = cotizadorDigital.producto.nombre;
     navigate('/cotizaciones/crear', {
       state: {
         cotizadorData: {
@@ -378,6 +664,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
           valor_total: totalAplicado,
           detalle: `Cotizador digital - ${productoNombre}`,
           tipo: 'Cotizador digital',
+          cotizador_digital: cotizadorDigital,
         },
       },
     });
@@ -385,6 +672,31 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
 
   const renderCotizadorContent = () => (
     <>
+      {warningModal.isOpen && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div className="flex items-start gap-3 mb-4">
+              <div className="bg-amber-100 text-amber-700 rounded-full p-2">
+                <span className="text-lg font-bold">!</span>
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-800">Advertencia</h3>
+                <p className="text-sm text-gray-600 mt-2">{warningModal.message}</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end mt-6">
+              <button
+                type="button"
+                onClick={() => setWarningModal({ isOpen: false, message: '' })}
+                className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-medium"
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
           <p className="text-sm uppercase tracking-[0.2em] text-emerald-600 font-semibold">Producción</p>
@@ -452,10 +764,19 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
                             <input
                               type="number"
                               step="0.01"
-                              value={Number(Number(margenSeleccionado?.id) === Number(margen.id) ? (margenPreview ?? margen.porcentaje ?? 0) : (margen.porcentaje ?? 0))}
+                              value={Number(margenSeleccionado?.id) === Number(margen.id) ? (margenPreview ?? margen.porcentaje ?? '') : (margen.porcentaje ?? '')}
                               onChange={(e) => {
                                 const nextValue = e.target.value;
                                 actualizarMargenLocal(margen.id, nextValue);
+                              }}
+                              onBlur={(e) => {
+                                const nextValue = e.target.value;
+                                if (nextValue !== '' && !validarMargenBase(nextValue)) {
+                                  setWarningModal({
+                                    isOpen: true,
+                                    message: `El margen ingresado es menor al mínimo de ${MARGEN_MINIMO}%. Puedes continuar, pero revisa el valor.`,
+                                  });
+                                }
                               }}
                               onWheel={bloquearScrollNumero}
                               className="w-20 border border-slate-300 rounded px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -548,7 +869,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Ancho impresión (cm) - fijo</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Ancho máximo Impresión</label>
                   <input
                     type="number"
                     step="0.01"
@@ -690,6 +1011,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
                           <span className="sr-only">Incluir</span>
                         </th>
                         <th className="px-4 py-3 font-semibold text-slate-700">Proceso</th>
+                        <th className="px-4 py-3 font-semibold text-slate-700">Campo en detalle</th>
                         <th className="px-4 py-3 font-semibold text-slate-700">Cobro</th>
                         <th className="px-4 py-3 font-semibold text-slate-700">Precio</th>
                         <th className="px-4 py-3 font-semibold text-slate-700">Total</th>
@@ -698,7 +1020,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
                     <tbody>
                       {procesosDelProducto.length === 0 ? (
                         <tr>
-                          <td colSpan="5" className="px-4 py-6 text-center text-slate-500">
+                          <td colSpan="6" className="px-4 py-6 text-center text-slate-500">
                             No hay procesos relacionados a este producto.
                           </td>
                         </tr>
@@ -714,6 +1036,15 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
                               />
                             </td>
                             <td className="px-4 py-3 text-slate-800">{item.nombre}</td>
+                            <td className="px-4 py-3 text-slate-700">
+                              {item.categoria === 'impresion'
+                                ? 'Impresión'
+                                : item.categoria === 'terminado'
+                                  ? 'Terminado'
+                                  : item.categoria === 'otro'
+                                    ? 'Otros'
+                                    : 'Sin clasificar'}
+                            </td>
                             <td className="px-4 py-3 text-slate-700">{getTipoCobroLabel(item.tipo_cobro)}</td>
                             <td className="px-4 py-3 text-slate-700">{formatMoney(item.precio)}</td>
                             <td className="px-4 py-3 font-semibold text-slate-800">{formatMoney(calcularValorItem(item, metrosParaCostos))}</td>
@@ -790,7 +1121,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
               <span>{formatMoney(materialTotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-300">Impresión / Acabados</span>
+              <span className="text-slate-300">Procesos y acabados</span>
               <span>{formatMoney(procesoTotal)}</span>
             </div>
             <div className="flex justify-between">
@@ -901,31 +1232,6 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null }) =
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      {warningModal.isOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <div className="flex items-start gap-3 mb-4">
-              <div className="bg-amber-100 text-amber-700 rounded-full p-2">
-                <span className="text-lg font-bold">!</span>
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-gray-800">Advertencia</h3>
-                <p className="text-sm text-gray-600 mt-2">{warningModal.message}</p>
-              </div>
-            </div>
-
-            <div className="flex justify-end mt-6">
-              <button
-                type="button"
-                onClick={() => setWarningModal({ isOpen: false, message: '' })}
-                className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-medium"
-              >
-                Entendido
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {renderCotizadorContent()}
     </div>
   );

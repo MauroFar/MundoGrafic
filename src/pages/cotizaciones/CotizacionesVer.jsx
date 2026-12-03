@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { FaEye, FaEdit, FaTrash, FaDownload, FaEnvelope, FaEnvelopeOpen, FaCheck, FaUserFriends, FaTools, FaHistory, FaTimes, FaUser, FaCalendar, FaFileAlt, FaDollarSign } from 'react-icons/fa';
+import { FaEye, FaEdit, FaTrash, FaDownload, FaEnvelope, FaEnvelopeOpen, FaCheck, FaUserFriends, FaPlus, FaHistory, FaTimes, FaUser, FaCalendar, FaFileAlt, FaDollarSign } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { generarVistaPreviaPDF } from '../../services/cotizacionPreviewService';
 import { usePermisos } from '../../hooks/usePermisos';
@@ -16,6 +16,7 @@ function CotizacionesVer() {
     fechaDesde: "",
     fechaHasta: "",
   });
+  const [tipoFiltro, setTipoFiltro] = useState('todos');
   const [loading, setLoading] = useState(true);
 
   // Scroll horizontal sincronizado (arriba y abajo)
@@ -89,13 +90,18 @@ function CotizacionesVer() {
   const [showSugerenciasBusqueda, setShowSugerenciasBusqueda] = useState(false);
   const [pagina, setPagina] = useState(1);
   const [hayMas, setHayMas] = useState(true);
-  const LIMITE_POR_PAGINA = 15;
+  const LIMITE_POR_PAGINA = 20;
   const [showProductoModal, setShowProductoModal] = useState(false);
   const [productosCotizacion, setProductosCotizacion] = useState([]);
   const [selectedProductos, setSelectedProductos] = useState([]);
   const [cotizacionSeleccionada, setCotizacionSeleccionada] = useState(null);
-  const [showTipoOrdenModal, setShowTipoOrdenModal] = useState(false);
-  const [tipoOrdenSeleccionado, setTipoOrdenSeleccionado] = useState(null); // 'offset' | 'digital'
+  const [showOpcionesPedidosModal, setShowOpcionesPedidosModal] = useState(false);
+  const [showPedidosRelacionadosModal, setShowPedidosRelacionadosModal] = useState(false);
+  const [pedidosRelacionados, setPedidosRelacionados] = useState([]);
+  const [cargandoPedidosRelacionados, setCargandoPedidosRelacionados] = useState(false);
+  const [showPedidoModal, setShowPedidoModal] = useState(false);
+  const [creandoPedido, setCreandoPedido] = useState(false);
+  const [pedidoForm, setPedidoForm] = useState({});
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [cotizacionToDelete, setCotizacionToDelete] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -104,7 +110,6 @@ function CotizacionesVer() {
   const [showPreview, setShowPreview] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
-  const [buscarGlobal, setBuscarGlobal] = useState(false);
   const [showDetalleModal, setShowDetalleModal] = useState(false);
   const [cotizacionDetalle, setCotizacionDetalle] = useState(null);
   const [showAprobarModal, setShowAprobarModal] = useState(false);
@@ -144,22 +149,25 @@ function CotizacionesVer() {
     cargarCotizaciones(true);
   }, []);
 
-  const cargarCotizaciones = async (reset = false, busquedaDirecta = null) => {
+  const cargarCotizaciones = async (reset = false, busquedaDirecta = null, tipoDirecto = null, pageNumberOverride = null) => {
     setLoading(true);
     try {
       const queryParams = new URLSearchParams();
       const busquedaValor = busquedaDirecta !== null ? busquedaDirecta : filtros.busqueda;
+      const tipoActual = tipoDirecto ?? tipoFiltro;
+      const pageNumber = pageNumberOverride ?? (reset ? 1 : pagina);
+      const offset = (pageNumber - 1) * LIMITE_POR_PAGINA;
+
       if (busquedaValor) queryParams.append("busqueda", busquedaValor);
       if (filtros.fechaDesde) queryParams.append("fechaDesde", filtros.fechaDesde);
       if (filtros.fechaHasta) queryParams.append("fechaHasta", filtros.fechaHasta);
-      queryParams.append("limite", LIMITE_POR_PAGINA);
-      queryParams.append("ordenar", "fecha_desc");
-      if (buscarGlobal) queryParams.append("global", "true");
+      if (tipoActual && tipoActual !== 'todos') queryParams.append("tipo", tipoActual);
+      queryParams.append("limite", String(LIMITE_POR_PAGINA));
+      queryParams.append("offset", String(offset));
 
       const url = `${apiUrl}/api/cotizaciones/todas?${queryParams}`;
       console.log('Realizando petición a:', url);
-      console.log('Filtros actuales:', filtros);
-      
+
       const token = localStorage.getItem("token");
       const response = await fetch(url, {
         headers: {
@@ -172,39 +180,21 @@ function CotizacionesVer() {
         throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
       }
       const data = await response.json();
-      
-      console.log('Datos recibidos:', data);
-      console.log('Número de cotizaciones recibidas:', data.length);
-      console.log('IDs de cotizaciones:', data.map(c => c.id));
-      
+
       if (!Array.isArray(data)) {
-        console.error('Los datos recibidos no son un array:', data);
         setCotizaciones([]);
         setHayMas(false);
         return;
       }
-      
-      console.log('Estado anterior de cotizaciones:', cotizaciones.length);
-      
-      // Eliminar duplicados por ID
-      const eliminarDuplicados = (array) => {
-        return array.filter((item, index, self) => 
-          index === self.findIndex(t => t.id === item.id)
-        );
-      };
-      
+
+      const eliminarDuplicados = (array) => array.filter((item, index, self) => index === self.findIndex(t => t.id === item.id));
+
       if (reset) {
-        console.log('Reseteando cotizaciones con', data.length, 'elementos');
-        const cotizacionesUnicas = eliminarDuplicados(data);
-        console.log('Cotizaciones únicas después de eliminar duplicados:', cotizacionesUnicas.length);
-        setCotizaciones(cotizacionesUnicas);
+        setCotizaciones(eliminarDuplicados(data));
       } else {
-        console.log('Agregando', data.length, 'elementos a las', cotizaciones.length, 'existentes');
-        const nuevasCotizaciones = [...cotizaciones, ...data];
-        const cotizacionesUnicas = eliminarDuplicados(nuevasCotizaciones);
-        console.log('Cotizaciones únicas después de eliminar duplicados:', cotizacionesUnicas.length);
-        setCotizaciones(cotizacionesUnicas);
+        setCotizaciones(prev => eliminarDuplicados([...prev, ...data]));
       }
+
       setHayMas(data.length === LIMITE_POR_PAGINA);
     } catch (error) {
       console.error("Error al cargar cotizaciones:", error);
@@ -248,9 +238,9 @@ function CotizacionesVer() {
       fechaDesde: "",
       fechaHasta: "",
     });
-    setBuscarGlobal(false);
+    setTipoFiltro('todos');
     setPagina(1);
-    cargarCotizaciones(true);
+    cargarCotizaciones(true, '', 'todos', 1);
   };
 
   const editarCotizacion = (id) => {
@@ -904,29 +894,60 @@ function CotizacionesVer() {
 
   // Función para cargar más cotizaciones
   const cargarMasCotizaciones = async () => {
-    setPagina(prev => prev + 1);
-    await cargarCotizaciones(false);
+    const siguiente = pagina + 1;
+    setPagina(siguiente);
+    await cargarCotizaciones(false, null, tipoFiltro, siguiente);
   };
 
-  const irACrearOrdenTrabajo = (cotizacionId, state) => {
-    const params = new URLSearchParams({ cotizacionId: String(cotizacionId) });
-    navigate(`/ordendeTrabajo/crear?${params.toString()}`, { state });
+  const cambiarTipoFiltro = (nuevoTipo) => {
+    setTipoFiltro(nuevoTipo);
+    setPagina(1);
+    cargarCotizaciones(true, null, nuevoTipo, 1);
   };
 
-  const generarOrdenTrabajo = async (cotizacionId) => {
-    // Paso 1: seleccionar tipo de orden primero
-    setCotizacionSeleccionada(cotizacionId);
-    setShowTipoOrdenModal(true);
+  const abrirFormularioPedido = (cotizacion, productos) => {
+    const hoy = new Date();
+    const fechaHoy = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    const responsable = localStorage.getItem('nombre_completo') ||
+      [localStorage.getItem('nombre'), localStorage.getItem('apellido')].filter(Boolean).join(' ').trim();
+    const descripcion = productos.map((producto) => {
+      const detalle = limpiarHTML(producto.detalle);
+      return `${detalle}${producto.cantidad != null ? ` (Cantidad: ${producto.cantidad})` : ''}`;
+    }).filter(Boolean).join('\n');
+    const cantidad = productos.reduce((total, producto) => {
+      const valor = Number(producto.cantidad);
+      return total + (Number.isFinite(valor) ? valor : 0);
+    }, 0);
+
+    setCotizacionSeleccionada(cotizacion);
+    setPedidoForm({
+      fecha_ingreso_pedido: fechaHoy,
+      fecha_aprobacion: '',
+      fecha_entrega: '',
+      responsable,
+      cliente: cotizacion.empresa_cliente || cotizacion.nombre_cliente || '',
+      cliente_id: cotizacion.cliente_id ?? null,
+      descripcion_producto: descripcion,
+      cantidad: String(cantidad),
+      no_oc: '',
+      no_factura: '',
+      observaciones: cotizacion.observaciones || '',
+    });
+    setShowProductoModal(false);
+    setShowPedidoModal(true);
   };
 
-  // Continuar flujo después de elegir tipo de orden
-  const continuarGeneracionOrden = async (tipoSeleccionado) => {
+  const generarPedido = async (cotizacion) => {
+    const tipoCotizacion = String(cotizacion.tipo_cotizacion || '').trim().toLowerCase();
+    if (!['offset', 'digital'].includes(tipoCotizacion)) {
+      toast.error('La cotización no tiene un tipo válido (Offset o Digital).');
+      return;
+    }
+
     try {
-      setTipoOrdenSeleccionado(tipoSeleccionado);
-      setShowTipoOrdenModal(false);
       setLoading(true);
       const token = localStorage.getItem("token");
-      const response = await fetch(`${apiUrl}/api/cotizacionesDetalles/${cotizacionSeleccionada}`, {
+      const response = await fetch(`${apiUrl}/api/cotizacionesDetalles/${cotizacion.id}`, {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
@@ -935,13 +956,14 @@ function CotizacionesVer() {
       if (!response.ok) throw new Error("No se pudieron obtener los productos de la cotización");
       const detalles = await response.json();
       if (Array.isArray(detalles) && detalles.length > 1) {
+        setCotizacionSeleccionada(cotizacion);
         setProductosCotizacion(detalles);
         setSelectedProductos([]);
         setShowProductoModal(true);
       } else if (Array.isArray(detalles) && detalles.length === 1) {
-        irACrearOrdenTrabajo(cotizacionSeleccionada, { producto: detalles[0], tipoOrden: tipoSeleccionado });
+        abrirFormularioPedido(cotizacion, detalles);
       } else {
-        toast.error('La cotización no tiene productos para generar orden de trabajo.');
+        toast.error('La cotización no tiene productos para crear el pedido.');
       }
     } catch (error) {
       toast.error(error.message || 'Error al obtener los productos de la cotización.');
@@ -950,13 +972,48 @@ function CotizacionesVer() {
     }
   };
 
-  // Función para manejar la selección de producto en el modal
-  const handleSeleccionarProducto = (producto) => {
-    // Selección individual: navegar inmediatamente (comportamiento previo)
-    setShowProductoModal(false);
-    if (cotizacionSeleccionada && producto) {
-      irACrearOrdenTrabajo(cotizacionSeleccionada, { producto, id_detalle_cotizacion: producto.id, tipoOrden: tipoOrdenSeleccionado });
+  const abrirOpcionesPedidos = (cotizacion) => {
+    setCotizacionSeleccionada(cotizacion);
+    setShowOpcionesPedidosModal(true);
+  };
+
+  const verPedidosRelacionadosCotizacion = async () => {
+    if (!cotizacionSeleccionada) return;
+
+    try {
+      setCargandoPedidosRelacionados(true);
+      const token = localStorage.getItem('token');
+      const params = new URLSearchParams({
+        tipo: String(cotizacionSeleccionada.tipo_cotizacion || '').toLowerCase(),
+        cotizacion_id: String(cotizacionSeleccionada.id),
+      });
+      const response = await fetch(`${apiUrl}/api/lista-pedidos?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'No se pudieron cargar los pedidos de la cotización.');
+      if (!Array.isArray(data.pedidos)) throw new Error('La respuesta de pedidos no tiene un formato válido.');
+
+      setPedidosRelacionados(data.pedidos);
+      setShowOpcionesPedidosModal(false);
+      setShowPedidosRelacionadosModal(true);
+    } catch (error) {
+      console.error('Error al consultar pedidos de la cotización:', error);
+      toast.error(error.message || 'No se pudieron cargar los pedidos de la cotización.');
+    } finally {
+      setCargandoPedidosRelacionados(false);
     }
+  };
+
+  const crearNuevoPedidoDesdeOpciones = () => {
+    if (!cotizacionSeleccionada) return;
+    setShowOpcionesPedidosModal(false);
+    setShowPedidosRelacionadosModal(false);
+    generarPedido(cotizacionSeleccionada);
+  };
+
+  const handleSeleccionarProducto = (producto) => {
+    if (cotizacionSeleccionada && producto) abrirFormularioPedido(cotizacionSeleccionada, [producto]);
   };
 
   const toggleSeleccionProducto = (producto) => {
@@ -969,9 +1026,79 @@ function CotizacionesVer() {
 
   const handleAgregarSeleccionados = () => {
     if (!cotizacionSeleccionada || selectedProductos.length === 0) return;
-    setShowProductoModal(false);
-    // Navegar con array de productos en el state
-    irACrearOrdenTrabajo(cotizacionSeleccionada, { productos: selectedProductos, tipoOrden: tipoOrdenSeleccionado });
+    abrirFormularioPedido(cotizacionSeleccionada, selectedProductos);
+  };
+
+  const guardarPedidoDesdeCotizacion = async (event) => {
+    event.preventDefault();
+    const tipo = String(cotizacionSeleccionada?.tipo_cotizacion || '').trim().toLowerCase();
+    if (!['offset', 'digital'].includes(tipo)) {
+      toast.error('No se pudo determinar si el pedido debe ser Offset o Digital.');
+      return;
+    }
+    if (!pedidoForm.fecha_ingreso_pedido || !pedidoForm.responsable?.trim() ||
+        !pedidoForm.cliente?.trim() || !pedidoForm.descripcion_producto?.trim()) {
+      toast.error('Completa los campos obligatorios: Fecha ingreso pedido, Responsable, Cliente y Descripción producto.');
+      return;
+    }
+    const cantidad = Number(pedidoForm.cantidad);
+    if (!Number.isFinite(cantidad) || cantidad < 0) {
+      toast.error('La cantidad debe ser un número mayor o igual a 0.');
+      return;
+    }
+
+    try {
+      setCreandoPedido(true);
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${apiUrl}/api/lista-pedidos`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          tipo,
+          fecha_ingreso_pedido: pedidoForm.fecha_ingreso_pedido,
+          fecha_aprobacion: pedidoForm.fecha_aprobacion || null,
+          fecha_entrega: pedidoForm.fecha_entrega || null,
+          responsable_nombre: pedidoForm.responsable.trim(),
+          cliente: pedidoForm.cliente.trim(),
+          cliente_id: pedidoForm.cliente_id,
+          orden_trabajo_id: null,
+          descripcion_producto: pedidoForm.descripcion_producto.trim(),
+          cantidad,
+          no_oc: pedidoForm.no_oc || null,
+          no_op: null,
+          estado: 'Sin empezar',
+          fase: null,
+          no_factura: pedidoForm.no_factura || null,
+          observaciones: pedidoForm.observaciones || null,
+          cotizacion_id: cotizacionSeleccionada.id,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'No se pudo crear el pedido.');
+
+      const cotizacionId = cotizacionSeleccionada.id;
+      setCotizaciones((actuales) => actuales.map((cotizacion) => (
+        cotizacion.id === cotizacionId
+          ? {
+              ...cotizacion,
+              cantidad_pedidos_relacionados: Number(cotizacion.cantidad_pedidos_relacionados || 0) + 1,
+            }
+          : cotizacion
+      )));
+      toast.success(`Pedido ${tipo === 'offset' ? 'Offset' : 'Digital'} creado correctamente.`);
+      setShowPedidoModal(false);
+      setCotizacionSeleccionada(null);
+      setProductosCotizacion([]);
+      setSelectedProductos([]);
+    } catch (error) {
+      console.error('Error al crear el pedido desde la cotización:', error);
+      toast.error(error.message || 'Error al crear el pedido.');
+    } finally {
+      setCreandoPedido(false);
+    }
   };
 
   const verOrdenesRelacionadas = (cotizacionId) => {
@@ -987,6 +1114,25 @@ function CotizacionesVer() {
       </div>
 
       {/* Filtros Simplificados */}
+      <div className="mb-4 flex flex-wrap gap-2">
+        {['todos', 'offset', 'digital'].map((tipo) => {
+          const active = tipoFiltro === tipo;
+          const label = tipo === 'todos' ? 'Todos' : tipo === 'offset' ? 'Offset' : 'Digital';
+          return (
+            <button
+              key={tipo}
+              type="button"
+              onClick={() => cambiarTipoFiltro(tipo)}
+              className={`px-4 py-2 rounded-full font-medium transition-colors ${
+                active ? 'bg-blue-600 text-white shadow' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-100'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
       <form onSubmit={aplicarFiltros} className="bg-gray-50 p-4 rounded-lg mb-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-4">
           <div>
@@ -999,22 +1145,6 @@ function CotizacionesVer() {
               className="w-full border border-gray-300 rounded-md p-2"
               placeholder="Número, cliente o descripción"
               />
-            <div className="mt-2 flex items-center gap-2">
-              <input
-                id="buscarGlobal"
-                type="checkbox"
-                checked={buscarGlobal}
-                onChange={(e) => {
-                  setBuscarGlobal(e.target.checked);
-                  setPagina(1);
-                  cargarCotizaciones(true);
-                }}
-                className="h-4 w-4 text-blue-600 border-gray-300 rounded"
-              />
-              <label htmlFor="buscarGlobal" className="text-sm text-gray-700">
-                Buscar en toda la base de datos
-              </label>
-            </div>
           </div>
           <div className="flex flex-col items-start">
             <label className="block text-sm font-medium text-gray-700 mb-1">Fecha Desde</label>
@@ -1055,6 +1185,20 @@ function CotizacionesVer() {
       </form>
 
       {/* Tabla de Cotizaciones */}
+      {cotizaciones.length > 0 && (
+        <div className="mb-4 flex justify-end">
+          {hayMas && (
+            <button
+              type="button"
+              onClick={cargarMasCotizaciones}
+              disabled={loading}
+              className="px-4 py-2 bg-gray-800 text-white rounded-md hover:bg-gray-700 disabled:opacity-60"
+            >
+              {loading ? 'Cargando...' : 'Mostrar más'}
+            </button>
+          )}
+        </div>
+      )}
       {/* Scrollbar superior sincronizado */}
       <div
         ref={scrollTopRef}
@@ -1204,12 +1348,18 @@ function CotizacionesVer() {
                             className="p-2 text-pink-600 hover:bg-pink-100 rounded flex flex-col items-center"
                             onClick={(e) => {
                               e.stopPropagation();
-                              generarOrdenTrabajo(cotizacion.id);
+                              if (Number(cotizacion.cantidad_pedidos_relacionados || 0) > 0) {
+                                abrirOpcionesPedidos(cotizacion);
+                              } else {
+                                generarPedido(cotizacion);
+                              }
                             }}
-                            title={Number(cotizacion.cantidad_ordenes_relacionadas || 0) > 0 ? 'Generar nueva orden para esta cotización' : 'Generar orden de trabajo'}
+                            title={Number(cotizacion.cantidad_pedidos_relacionados || 0) > 0 ? 'Ver opciones de pedidos' : 'Crear pedido a partir de la cotización'}
                           >
-                            <FaTools />
-                            <span className="text-xs mt-1 text-gray-600">Nueva Orden</span>
+                          {Number(cotizacion.cantidad_pedidos_relacionados || 0) > 0 ? <FaFileAlt /> : <FaPlus />}
+                          <span className="text-xs mt-1 text-gray-600">
+                            {Number(cotizacion.cantidad_pedidos_relacionados || 0) > 0 ? 'Pedidos' : 'Crear Pedido'}
+                          </span>
                           </button>
                         </>
                       )}
@@ -1746,87 +1896,304 @@ function CotizacionesVer() {
       {/* Modal de selección de producto */}
       {showProductoModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-              <div className="bg-white rounded-lg p-6 w-full max-w-lg">
-                <h2 className="text-xl font-bold mb-4">Selecciona el producto para la Orden de Trabajo</h2>
-                <ul className="divide-y divide-gray-200 max-h-80 overflow-y-auto">
-                  {productosCotizacion.map((producto, idx) => {
-                    // Mostrar solo la primera línea (sin etiquetas HTML)
-                    const primeraLinea = producto.detalle ? producto.detalle.split(/\r?\n|<br\s*\/?>(?!\S)/i)[0].replace(/<[^>]*>/g, '') : '';
-                    const estaSeleccionado = selectedProductos.find(p => p.id === producto.id);
-                    return (
-                      <li key={idx} className="py-3 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <input type="checkbox" checked={!!estaSeleccionado} onChange={() => toggleSeleccionProducto(producto)} />
-                          <div>
-                            <div className="font-semibold">{primeraLinea || producto.detalle}</div>
-                            <div className="text-sm text-gray-500">
-                              {producto.usa_escalas
-                                ? `Producto con ${Array.isArray(producto.escalas) ? producto.escalas.length : 0} escala(s)`
-                                : `Cantidad: ${producto.cantidad} | Valor unitario: $${parseFloat(producto.valor_unitario).toFixed(2)}`}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                            onClick={() => handleSeleccionarProducto(producto)}
-                          >
-                            Seleccionar
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <div className="flex justify-between mt-4">
-                  <div>
+          <div className="bg-white rounded-lg p-6 w-full max-w-lg">
+            <h2 className="text-xl font-bold mb-4">Selecciona los productos para el pedido</h2>
+            <ul className="divide-y divide-gray-200 max-h-80 overflow-y-auto">
+              {productosCotizacion.map((producto, idx) => {
+                const primeraLinea = producto.detalle ? producto.detalle.split(/\r?\n|<br\s*\/?>(?!\S)/i)[0].replace(/<[^>]*>/g, '') : '';
+                const estaSeleccionado = selectedProductos.find(p => p.id === producto.id);
+                return (
+                  <li key={producto.id || idx} className="py-3 flex items-center justify-between gap-3">
+                    <label className="flex items-center gap-3 cursor-pointer min-w-0">
+                      <input type="checkbox" checked={!!estaSeleccionado} onChange={() => toggleSeleccionProducto(producto)} />
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{primeraLinea || producto.detalle}</span>
+                        <span className="block text-sm text-gray-500">
+                          Cantidad: {producto.cantidad}
+                        </span>
+                      </span>
+                    </label>
                     <button
-                      className="px-4 py-2 text-gray-700 bg-gray-100 rounded hover:bg-gray-200 mr-2"
-                      onClick={() => setShowProductoModal(false)}
+                      type="button"
+                      className="shrink-0 px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                      onClick={() => handleSeleccionarProducto(producto)}
                     >
-                      Cancelar
+                      Solo este
                     </button>
-                    <button
-                      className={`px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 ${selectedProductos.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
-                      onClick={handleAgregarSeleccionados}
-                      disabled={selectedProductos.length === 0}
-                    >
-                      Agregar seleccionados ({selectedProductos.length})
-                    </button>
-                  </div>
-                </div>
-              </div>
-        </div>
-      )}
-
-      {/* Modal de selección de tipo de orden */}
-      {showTipoOrdenModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4">Selecciona el tipo de orden</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex justify-end gap-2 mt-4">
               <button
-                className="px-4 py-3 bg-blue-600 text-white rounded hover:bg-blue-700"
-                onClick={() => continuarGeneracionOrden('offset')}
-              >
-                Offset
-              </button>
-              <button
-                className="px-4 py-3 bg-indigo-600 text-white rounded hover:bg-indigo-700"
-                onClick={() => continuarGeneracionOrden('digital')}
-              >
-                Digital
-              </button>
-            </div>
-            <div className="flex justify-end mt-6">
-              <button
+                type="button"
                 className="px-4 py-2 text-gray-700 bg-gray-100 rounded hover:bg-gray-200"
-                onClick={() => { setShowTipoOrdenModal(false); setCotizacionSeleccionada(null); }}
+                onClick={() => {
+                  setShowProductoModal(false);
+                  setCotizacionSeleccionada(null);
+                }}
               >
                 Cancelar
               </button>
+              <button
+                type="button"
+                className={`px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 ${selectedProductos.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
+                onClick={handleAgregarSeleccionados}
+                disabled={selectedProductos.length === 0}
+              >
+                Continuar ({selectedProductos.length})
+              </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {showOpcionesPedidosModal && cotizacionSeleccionada && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold text-gray-900">Pedidos de la cotización</h2>
+            <p className="text-sm text-gray-600 mt-1 mb-5">
+              {cotizacionSeleccionada.codigo_cotizacion} · {cotizacionSeleccionada.cantidad_pedidos_relacionados} pedido(s) creado(s)
+            </p>
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={verPedidosRelacionadosCotizacion}
+                disabled={cargandoPedidosRelacionados}
+                className="w-full px-4 py-3 rounded-md border border-blue-600 text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              >
+                {cargandoPedidosRelacionados ? 'Cargando pedidos...' : 'Ver pedidos creados'}
+              </button>
+              <button
+                type="button"
+                onClick={crearNuevoPedidoDesdeOpciones}
+                className="w-full px-4 py-3 rounded-md bg-green-600 text-white hover:bg-green-700"
+              >
+                Crear nuevo pedido
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOpcionesPedidosModal(false);
+                  setCotizacionSeleccionada(null);
+                }}
+                className="w-full px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPedidosRelacionadosModal && cotizacionSeleccionada && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col">
+            <div className="px-6 py-4 border-b flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Pedidos creados</h2>
+                <p className="text-sm text-gray-600">{cotizacionSeleccionada.codigo_cotizacion}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPedidosRelacionadosModal(false)}
+                className="text-gray-500 hover:text-gray-700 text-2xl"
+                aria-label="Cerrar pedidos creados"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
+              {pedidosRelacionados.length === 0 ? (
+                <p className="text-center text-gray-500 py-8">No hay pedidos vinculados a esta cotización.</p>
+              ) : (
+                <ul className="divide-y divide-gray-200">
+                  {pedidosRelacionados.map((pedido) => (
+                    <li key={pedido.id} className="py-4">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span className="font-semibold text-gray-900">Pedido #{pedido.id}</span>
+                        <span className="text-sm text-gray-600">
+                          {pedido.fecha_ingreso_pedido
+                            ? new Date(`${String(pedido.fecha_ingreso_pedido).slice(0, 10)}T00:00:00`).toLocaleDateString('es-EC')
+                            : 'Sin fecha'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-gray-800 whitespace-pre-wrap">{pedido.descripcion_producto}</p>
+                      <p className="mt-1 text-sm text-gray-600">
+                        {pedido.cliente} · Cantidad: {pedido.cantidad} · Estado: {pedido.estado}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="px-6 py-4 border-t flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPedidosRelacionadosModal(false);
+                  setShowOpcionesPedidosModal(true);
+                }}
+                className="px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                onClick={crearNuevoPedidoDesdeOpciones}
+                className="px-4 py-2 text-white bg-green-600 rounded-md hover:bg-green-700"
+              >
+                Crear nuevo pedido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPedidoModal && cotizacionSeleccionada && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <form
+            onSubmit={guardarPedidoDesdeCotizacion}
+            className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto"
+          >
+            <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between z-10">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Crear pedido</h2>
+                <p className="text-sm text-gray-600">
+                  Pedido {String(cotizacionSeleccionada.tipo_cotizacion).toLowerCase() === 'offset' ? 'Offset' : 'Digital'} · {cotizacionSeleccionada.codigo_cotizacion}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPedidoModal(false)}
+                className="text-gray-500 hover:text-gray-700 text-2xl"
+                aria-label="Cerrar formulario"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label className="block text-sm font-medium text-gray-700">
+                Tipo de pedido
+                <input
+                  value={String(cotizacionSeleccionada.tipo_cotizacion).toLowerCase() === 'offset' ? 'Offset' : 'Digital'}
+                  readOnly
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Fecha ingreso pedido *
+                <input
+                  type="date"
+                  required
+                  value={pedidoForm.fecha_ingreso_pedido || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, fecha_ingreso_pedido: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Fecha aprobación
+                <input
+                  type="date"
+                  value={pedidoForm.fecha_aprobacion || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, fecha_aprobacion: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Fecha entrega
+                <input
+                  type="date"
+                  value={pedidoForm.fecha_entrega || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, fecha_entrega: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Responsable *
+                <input
+                  required
+                  value={pedidoForm.responsable || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, responsable: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Cliente *
+                <input
+                  required
+                  value={pedidoForm.cliente || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, cliente: e.target.value, cliente_id: null })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700 md:col-span-2">
+                Descripción producto *
+                <textarea
+                  required
+                  rows={3}
+                  value={pedidoForm.descripcion_producto || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, descripcion_producto: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Cantidad *
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  value={pedidoForm.cantidad ?? ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, cantidad: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                No. OC
+                <input
+                  value={pedidoForm.no_oc || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, no_oc: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                No. Factura
+                <input
+                  value={pedidoForm.no_factura || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, no_factura: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+              <label className="block text-sm font-medium text-gray-700 md:col-span-2">
+                Observaciones
+                <textarea
+                  rows={2}
+                  value={pedidoForm.observaciones || ''}
+                  onChange={(e) => setPedidoForm({ ...pedidoForm, observaciones: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </label>
+            </div>
+            <div className="sticky bottom-0 bg-white border-t px-6 py-4 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowPedidoModal(false)}
+                className="px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+                disabled={creandoPedido}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50"
+                disabled={creandoPedido}
+              >
+                {creandoPedido ? 'Creando...' : 'Crear pedido'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -2333,7 +2700,7 @@ function CotizacionesVer() {
               {accionEstadoCotizacion === 'aprobar' ? (
                 <div className="mb-6">
                   <p className="text-sm text-gray-500 text-center mb-3">
-                    Si apruebas, se habilitará la opción de generar la orden de trabajo.
+                    Si apruebas, se habilitará la opción de crear un pedido.
                   </p>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Observaciones de aprobación (opcional)

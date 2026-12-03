@@ -4,7 +4,7 @@ import {
   UpdateUsuarioRepositoryInput,
   UsuarioRepository,
 } from "../../../domain/repositories/usuarios/UsuarioRepository";
-import { buildEmailConfig, ensureAreaIds } from "./usuarioInputUtils";
+import { buildEmailConfig, ensureAreaIds, ensureRoleIds } from "./usuarioInputUtils";
 
 export interface UpdateUsuarioInput {
   email: string;
@@ -12,6 +12,7 @@ export interface UpdateUsuarioInput {
   nombre: string;
   apellido?: string | null;
   rol: string;
+  roles_adicionales?: Array<number | string>;
   area_id?: number | string | null;
   area_ids?: Array<number | string>;
   activo: boolean;
@@ -46,6 +47,9 @@ export class UpdateUsuarioUseCase {
       nombre: String(input.nombre || "").trim(),
       apellido: input.apellido ? String(input.apellido).trim() : null,
       rol: String(input.rol || "").trim(),
+      roles_adicionales: input.roles_adicionales === undefined
+        ? undefined
+        : ensureRoleIds(input.roles_adicionales),
       area_ids: areaIds,
       activo: Boolean(input.activo),
       password_hash: passwordHash,

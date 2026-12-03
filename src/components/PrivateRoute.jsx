@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
+import { currentUserHasRole } from "../lib/userRoles";
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002';
 
@@ -12,6 +13,7 @@ export default function PrivateRoute({
 }) {
   const token = localStorage.getItem('token');
   const rol = localStorage.getItem('rol');
+  const isAdmin = currentUserHasRole('admin');
   const [modulosDisponibles, setModulosDisponibles] = useState([]);
   const [loadingModules, setLoadingModules] = useState(requiredModule || requireAnyAdminModule);
 
@@ -21,7 +23,7 @@ export default function PrivateRoute({
   );
 
   useEffect(() => {
-    if (!token || !shouldCheckModules || rol === 'admin') {
+    if (!token || !shouldCheckModules || isAdmin) {
       setLoadingModules(false);
       return;
     }
@@ -47,7 +49,7 @@ export default function PrivateRoute({
     return () => {
       mounted = false;
     };
-  }, [token, rol, shouldCheckModules]);
+  }, [token, rol, isAdmin, shouldCheckModules]);
   
   // Verificar si el usuario está autenticado
   if (!token) {
@@ -55,12 +57,12 @@ export default function PrivateRoute({
   }
 
   // Si requireAdmin es true, verificar que el rol sea admin
-  if (requireAdmin && rol !== 'admin') {
+  if (requireAdmin && !isAdmin) {
     return <Navigate to="/no-autorizado" replace />;
   }
 
   // Admin siempre tiene acceso completo
-  if (rol === 'admin') {
+  if (isAdmin) {
     return children;
   }
 
@@ -82,7 +84,7 @@ export default function PrivateRoute({
   // NOTA: Si el usuario tiene otro rol pero tiene permisos CRUD configurados,
   // el sistema lo verificará a nivel de componente con BotonConPermiso y usePermisos
   if (allowedRoles && allowedRoles.length > 0) {
-    if (!allowedRoles.includes(rol)) {
+    if (!allowedRoles.some((role) => currentUserHasRole(role))) {
       // En lugar de bloquear completamente, permitir acceso si tiene permisos
       // Los componentes internos verificarán los permisos CRUD específicos
       console.log(`⚠️ Usuario con rol "${rol}" intentando acceder a ruta que requiere roles:`, allowedRoles);

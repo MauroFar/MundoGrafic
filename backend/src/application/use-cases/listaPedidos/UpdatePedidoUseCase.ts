@@ -50,6 +50,12 @@ export class UpdatePedidoUseCase {
     const cliente         = sanitize(body?.cliente, 180);
     const clienteIdRaw    = body?.cliente_id;
     const clienteId       = clienteIdRaw === undefined || clienteIdRaw === null || clienteIdRaw === "" ? null : Number(clienteIdRaw);
+    const cotizacionIdRaw = body?.cotizacion_id;
+    const cotizacionId = cotizacionIdRaw === undefined
+      ? pedidoActual.cotizacion_id ?? null
+      : cotizacionIdRaw === null || cotizacionIdRaw === ""
+        ? null
+        : Number(cotizacionIdRaw);
     const descripcion     = sanitize(body?.descripcion_producto, 2000);
     const rawOrdenTrabajoId: unknown = body?.orden_trabajo_id;
     const pedidoActualOtId = pedidoActual.orden_trabajo_id != null ? Number(pedidoActual.orden_trabajo_id) : null;
@@ -76,6 +82,9 @@ export class UpdatePedidoUseCase {
     if (!cliente)     errors.push("cliente es obligatorio.");
     if (clienteIdRaw !== undefined && clienteIdRaw !== null && clienteIdRaw !== "" && (!Number.isInteger(clienteId) || clienteId! <= 0)) {
       errors.push("cliente_id inválido.");
+    }
+    if (cotizacionIdRaw !== undefined && cotizacionIdRaw !== null && cotizacionIdRaw !== "" && (!Number.isInteger(cotizacionId) || cotizacionId! <= 0)) {
+      errors.push("cotizacion_id inválido.");
     }
     if (rawOrdenTrabajoId !== undefined && rawOrdenTrabajoId !== null && String(rawOrdenTrabajoId).trim() !== "" && String(rawOrdenTrabajoId).trim().toLowerCase() !== "null") {
       const numeroRaw = Number(rawOrdenTrabajoId);
@@ -129,6 +138,7 @@ export class UpdatePedidoUseCase {
       responsable_nombre: responsable,
       cliente,
       cliente_id: clienteId,
+      cotizacion_id: cotizacionId,
       orden_trabajo_id: ordenTrabajoId,
       descripcion_producto: descripcion,
       cantidad: cantidadNum,

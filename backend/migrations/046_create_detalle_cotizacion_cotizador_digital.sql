@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS detalle_cotizacion_cotizador_digital (
+  id BIGSERIAL PRIMARY KEY,
+  detalle_cotizacion_id BIGINT NOT NULL UNIQUE
+    REFERENCES detalle_cotizacion(id) ON DELETE CASCADE,
+  datos JSONB NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

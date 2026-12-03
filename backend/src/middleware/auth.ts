@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { Request, Response, NextFunction } from 'express';
 import { getJwtSecret } from '../shared/security/jwtConfig';
+import { getUserRoleNames } from '../shared/security/userRoles';
 
 function authRequired(roles: string[] = []) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -16,8 +17,9 @@ function authRequired(roles: string[] = []) {
       const payload = jwt.verify(token, getJwtSecret());
       req.user = payload;
       console.log('Auth middleware - Token válido, payload:', payload);
-      if (roles.length && !roles.includes((payload as any).rol)) {
-        console.log('Auth middleware - Acceso denegado para rol:', (payload as any).rol);
+      const payloadRoles = getUserRoleNames(payload);
+      if (roles.length && !roles.some((role) => payloadRoles.includes(role.toLowerCase()))) {
+        console.log('Auth middleware - Acceso denegado para roles:', payloadRoles);
         return res.status(403).json({ error: 'Acceso denegado' });
       }
       next();
