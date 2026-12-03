@@ -861,6 +861,7 @@ const ParametrosCostos = () => {
               <option value="">Selecciona el campo</option>
               <option value="impresion">Impresión</option>
               <option value="terminado">Terminado</option>
+              <option value="otro">Otros (no mostrar en detalle)</option>
             </select>
           </div>
 
@@ -994,7 +995,13 @@ const ParametrosCostos = () => {
                 >
                   <td className="px-4 py-3 text-gray-800">{item.nombre}</td>
                   <td className="px-4 py-3 text-gray-700">
-                    {item.categoria === 'impresion' ? 'Impresión' : item.categoria === 'terminado' ? 'Terminado' : 'Sin clasificar'}
+                    {item.categoria === 'impresion'
+                      ? 'Impresión'
+                      : item.categoria === 'terminado'
+                        ? 'Terminado'
+                        : item.categoria === 'otro'
+                          ? 'Otros'
+                          : 'Sin clasificar'}
                   </td>
                   <td className="px-4 py-3 text-gray-700">{item.tipo_cobro}</td>
                   <td className="px-4 py-3 text-gray-700">${Number(item.precio).toFixed(2)}</td>

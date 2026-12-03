@@ -26,7 +26,7 @@ export type MaterialDigital = {
 export type ProcesoDigital = {
   id: number;
   nombre: string;
-  categoria: "impresion" | "terminado" | null;
+  categoria: "impresion" | "terminado" | "otro" | null;
   tipo_cobro: string;
   precio: number;
   estado: string;

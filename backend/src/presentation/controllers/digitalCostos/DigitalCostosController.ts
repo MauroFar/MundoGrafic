@@ -112,8 +112,8 @@ export class DigitalCostosController {
   };
 
   crearProceso = async (req: Request, res: Response) => {
-    if (!["impresion", "terminado"].includes(req.body?.categoria)) {
-      return res.status(400).json({ error: "Selecciona la categoría Impresión o Terminado" });
+    if (!["impresion", "terminado", "otro"].includes(req.body?.categoria)) {
+      return res.status(400).json({ error: "Selecciona una categoría válida para el proceso" });
     }
 
     try {
@@ -130,9 +130,9 @@ export class DigitalCostosController {
     if (
       req.body?.categoria !== undefined
       && req.body?.categoria !== null
-      && !["impresion", "terminado"].includes(req.body.categoria)
+      && !["impresion", "terminado", "otro"].includes(req.body.categoria)
     ) {
-      return res.status(400).json({ error: "Selecciona la categoría Impresión o Terminado" });
+      return res.status(400).json({ error: "Selecciona una categoría válida para el proceso" });
     }
 
     try {

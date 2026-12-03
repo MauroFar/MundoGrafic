@@ -625,12 +625,12 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
 
   const handleApplyCotizador = () => {
     const procesosSinCategoria = procesosIncluidos.filter(
-      (item) => !['impresion', 'terminado'].includes(String(item.categoria || '').toLowerCase()),
+      (item) => !['impresion', 'terminado', 'otro'].includes(String(item.categoria || '').toLowerCase()),
     );
     if (procesosSinCategoria.length > 0) {
       setWarningModal({
         isOpen: true,
-        message: `Clasifica estos procesos en Administración > Parámetros de costos antes de aplicar: ${procesosSinCategoria.map((item) => item.nombre).join(', ')}.`,
+        message: `Clasifica estos procesos como Impresión, Terminado u Otros en Administración > Parámetros de costos antes de aplicar: ${procesosSinCategoria.map((item) => item.nombre).join(', ')}.`,
       });
       return;
     }
@@ -1000,7 +1000,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
 
               <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
                 <div className="bg-slate-100 px-4 py-3 border-b border-slate-200">
-                  <h2 className="font-bold text-slate-800">Impresión y terminados</h2>
+                  <h2 className="font-bold text-slate-800">Procesos y acabados</h2>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -1041,7 +1041,9 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
                                 ? 'Impresión'
                                 : item.categoria === 'terminado'
                                   ? 'Terminado'
-                                  : 'Sin clasificar'}
+                                  : item.categoria === 'otro'
+                                    ? 'Otros'
+                                    : 'Sin clasificar'}
                             </td>
                             <td className="px-4 py-3 text-slate-700">{getTipoCobroLabel(item.tipo_cobro)}</td>
                             <td className="px-4 py-3 text-slate-700">{formatMoney(item.precio)}</td>
@@ -1119,7 +1121,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
               <span>{formatMoney(materialTotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-300">Impresión y terminados</span>
+              <span className="text-slate-300">Procesos y acabados</span>
               <span>{formatMoney(procesoTotal)}</span>
             </div>
             <div className="flex justify-between">
