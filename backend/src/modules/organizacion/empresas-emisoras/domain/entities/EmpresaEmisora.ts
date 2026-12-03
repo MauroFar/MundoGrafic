@@ -1,4 +1,4 @@
-export interface Ruc {
+export interface EmpresaEmisora {
   id: number;
   ruc: string;
   descripcion: string | null;

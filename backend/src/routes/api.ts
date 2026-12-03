@@ -1,5 +1,6 @@
 import type { Database } from "../db/database";
 import type { IdentityAccessModule } from "../modules/identidad-acceso";
+import { createEmpresasEmisorasModule } from "../modules/organizacion/empresas-emisoras";
 import express from "express";
 
 // ── Módulos producción (arquitectura limpia propia) ───────────────────────────
@@ -12,7 +13,6 @@ import { createAreaRoutes }                from "../presentation/routes/areas/ar
 import { createFirmasRoutes }              from "../presentation/routes/firmas/firmasRoutes";
 
 // ── Módulos migrados a arquitectura limpia ────────────────────────────────────
-import { createRucRoutes }                from "../presentation/routes/rucs/rucRoutes";
 import { createPrensaRoutes }             from "../presentation/routes/prensas/prensaRoutes";
 import { createInstruccionOffsetRoutes }  from "../presentation/routes/instruccionesOffset/instruccionOffsetRoutes";
 import { createReporteTrabajoRoutes }     from "../presentation/routes/reportesTrabajo/reporteTrabajoRoutes";
@@ -27,6 +27,7 @@ import uploadRoutes                        from "./upload-simple";
 
 export default (client: Database, identityAccess: IdentityAccessModule) => {
   const router = express.Router();
+  const empresasEmisoras = createEmpresasEmisorasModule(client);
 
   console.log("🔧 [API Routes] Registrando rutas...");
 
@@ -36,7 +37,8 @@ export default (client: Database, identityAccess: IdentityAccessModule) => {
   router.use("/firmas",   createFirmasRoutes(client));
 
   // ── Catálogos / referencia ──────────────────────────────────────────────────
-  router.use("/rucs",    createRucRoutes(client));
+  router.use("/empresas-emisoras", empresasEmisoras.routes);
+  router.use("/rucs", empresasEmisoras.routes);
   router.use("/prensas", createPrensaRoutes(client));
   router.use("/instrucciones-offset", createInstruccionOffsetRoutes(client));
 
@@ -74,6 +76,7 @@ export default (client: Database, identityAccess: IdentityAccessModule) => {
   console.log("   ✅ /api/areas");
   console.log("   ✅ /api/roles");
   console.log("   ✅ /api/firmas");
+  console.log("   ✅ /api/empresas-emisoras");
   console.log("   ✅ /api/rucs");
   console.log("   ✅ /api/prensas");
   console.log("   ✅ /api/clientes");

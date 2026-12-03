@@ -41,6 +41,13 @@ Estas reglas son la guía para código nuevo y para migraciones graduales; no im
 - Los middleware de `src/middleware/` y las funciones de roles compartidas se conservan como adaptadores para las rutas existentes. El código nuevo debe consumir el punto de entrada público del módulo.
 - Se conserva el modelo actual de permisos CRUD asignados a usuarios; esta reorganización no cambia el esquema ni introduce migraciones.
 
+## Organización y empresas emisoras
+
+- `src/modules/organizacion/empresas-emisoras/` agrupa la consulta de las empresas emisoras y sus RUC.
+- El módulo recibe el `Database` común y consulta la tabla PostgreSQL `rucs`; no crea conexiones ni modifica el esquema.
+- `GET /api/empresas-emisoras` es la ruta nueva. `GET /api/rucs` se conserva como alias compatible con los consumidores existentes.
+- La entidad refleja únicamente los campos actuales (`id`, `ruc`, `descripcion`). La incorporación de más datos legales requiere acordar sus reglas y crear una migración independiente.
+
 ## Flujo recomendado
 
 1. La ruta recibe la petición.

@@ -26,3 +26,4 @@ export const createIdentityAccessModule = (database: Database): IdentityAccessMo
     apiRoutes,
   };
 };
+  
