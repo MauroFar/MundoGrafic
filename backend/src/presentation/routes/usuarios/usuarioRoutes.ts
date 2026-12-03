@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import checkModulePermission from "../../../middleware/checkModulePermission";
 import checkPermission from "../../../middleware/checkPermission";
@@ -14,7 +15,7 @@ import { UpdateUsuarioFirmaUseCase } from "../../../application/use-cases/usuari
 import { PgUsuarioRepository } from "../../../infrastructure/persistence/repositories/usuarios/PgUsuarioRepository";
 import { BcryptPasswordHasher } from "../../../infrastructure/security/BcryptPasswordHasher";
 
-export const createUsuarioRoutes = (client: Client) => {
+export const createUsuarioRoutes = (client: Database) => {
   const router = Router();
 
   const usuarioRepository = new PgUsuarioRepository(client);

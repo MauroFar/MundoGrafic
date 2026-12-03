@@ -1,8 +1,8 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { AuthUserRecord, AuthUserRepository } from "../../../../domain/repositories/auth/AuthUserRepository";
 
 export class PgAuthUserRepository implements AuthUserRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findByLoginIdentifier(loginIdentifier: string): Promise<AuthUserRecord | null> {
     const result = await this.client.query(

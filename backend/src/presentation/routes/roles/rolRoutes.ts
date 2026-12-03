@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import checkAdminRole from "../../../middleware/checkAdminRole";
 import { PgRolRepository } from "../../../infrastructure/persistence/repositories/roles/PgRolRepository";
@@ -11,7 +12,7 @@ import { UpdateRolUseCase } from "../../../application/use-cases/roles/UpdateRol
 import { DeleteRolUseCase } from "../../../application/use-cases/roles/DeleteRolUseCase";
 import { RolController } from "../../controllers/roles/RolController";
 
-export const createRolRoutes = (client: Client) => {
+export const createRolRoutes = (client: Database) => {
   const router = Router();
 
   const rolRepository = new PgRolRepository(client);

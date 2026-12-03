@@ -1,10 +1,10 @@
-import { Client } from 'pg';
+import type { Database } from "../../../../../../db/database";
 import { OrdenTrabajoBaseData, CreateOrdenBaseInput } from '../../types';
 import { IOrdenCommandRepository } from '../../domain/repositories/IOrdenCommandRepository';
 import { NumeroOrden } from '../../domain/value-objects/NumeroOrden';
 
 export class PgOrdenCommandRepository implements IOrdenCommandRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async create(input: CreateOrdenBaseInput): Promise<OrdenTrabajoBaseData> {
     // Obtener el último número

@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import checkPermission from "../../../middleware/checkPermission";
 import { PgReporteTrabajoRepository } from "../../../infrastructure/persistence/repositories/reportesTrabajo/PgReporteTrabajoRepository";
@@ -10,7 +11,7 @@ import { DeleteReporteUseCase } from "../../../application/use-cases/reportesTra
 import { GetFechasReporteUseCase } from "../../../application/use-cases/reportesTrabajo/GetFechasReporteUseCase";
 import { ReporteTrabajoController } from "../../controllers/reportesTrabajo/ReporteTrabajoController";
 
-export const createReporteTrabajoRoutes = (client: Client) => {
+export const createReporteTrabajoRoutes = (client: Database) => {
   const router = Router();
 
   const repo          = new PgReporteTrabajoRepository(client);

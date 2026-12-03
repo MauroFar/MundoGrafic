@@ -1,11 +1,12 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import checkAdminRole from "../../../middleware/checkAdminRole";
 import { PgDigitalCostosRepository } from "../../../infrastructure/persistence/repositories/digitalCostos/PgDigitalCostosRepository";
 import { DigitalCostosController } from "../../controllers/digitalCostos/DigitalCostosController";
 
-export const createDigitalCostosRoutes = (client: Client) => {
+export const createDigitalCostosRoutes = (client: Database) => {
   const router = Router();
   const repo = new PgDigitalCostosRepository(client);
   const controller = new DigitalCostosController(repo);

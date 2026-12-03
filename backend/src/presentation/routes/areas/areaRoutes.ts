@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import checkAdminRole from "../../../middleware/checkAdminRole";
 import { PgAreaRepository } from "../../../infrastructure/persistence/repositories/areas/PgAreaRepository";
@@ -11,7 +12,7 @@ import { UpdateAreaUseCase } from "../../../application/use-cases/areas/UpdateAr
 import { DeleteAreaUseCase } from "../../../application/use-cases/areas/DeleteAreaUseCase";
 import { AreaController } from "../../controllers/areas/AreaController";
 
-export const createAreaRoutes = (client: Client) => {
+export const createAreaRoutes = (client: Database) => {
   const router = Router();
 
   const areaRepository = new PgAreaRepository(client);

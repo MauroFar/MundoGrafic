@@ -1,3 +1,4 @@
+import type { Database } from "../../../../db/database";
 import {
   ClienteBuscarItem,
   ClienteCreateInput,
@@ -5,7 +6,7 @@ import {
   ClienteUpdateInput,
 } from "../../../../domain/entities/clientes/Cliente";
 import { ClienteRepository } from "../../../../domain/repositories/clientes/ClienteRepository";
-import { Client } from "pg";
+
 import { AppError } from "../../../../shared/errors/AppError";
 
 const CLIENTES_BASE_SELECT = `
@@ -33,7 +34,7 @@ const CLIENTES_BASE_SELECT = `
 `;
 
 export class PgClienteRepository implements ClienteRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findAll(): Promise<ClienteListado[]> {
     const result = await this.client.query(`${CLIENTES_BASE_SELECT} ORDER BY c.id ASC`);

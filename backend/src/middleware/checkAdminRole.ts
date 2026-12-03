@@ -1,12 +1,13 @@
+import type { Database } from "../db/database";
 import { Request, Response, NextFunction } from 'express';
-import { Client } from 'pg';
+
 import { userHasAdminRole } from '../shared/security/userRoles';
 
 /**
  * Middleware para verificar si el usuario tiene un rol de sistema (admin)
  * Usa la tabla 'roles' y el campo 'es_sistema' en lugar de hardcodear nombres de roles
  */
-function checkAdminRole(client: Client) {
+function checkAdminRole(client: Database) {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const user = (req as any).user;

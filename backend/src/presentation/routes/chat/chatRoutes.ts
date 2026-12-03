@@ -1,11 +1,12 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import { PgChatRepository } from "../../../infrastructure/persistence/repositories/chat/PgChatRepository";
 import { GetChatUsuariosActivosUseCase } from "../../../application/use-cases/chat/GetChatUsuariosActivosUseCase";
 import { ChatController } from "../../controllers/chat/ChatController";
 
-export const createChatRoutes = (client: Client) => {
+export const createChatRoutes = (client: Database) => {
   const router = Router();
 
   const repo       = new PgChatRepository(client);

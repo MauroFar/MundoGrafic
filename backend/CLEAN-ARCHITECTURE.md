@@ -2,6 +2,15 @@
 
 Esta estructura separa el backend por responsabilidades para poder migrar el sistema poco a poco sin romper lo que ya existe.
 
+## Base común del backend
+
+- `src/config/env.ts` lee y valida la configuración del proceso. Los valores sensibles se proporcionan mediante variables de entorno, no se escriben en el código.
+- `src/db/pool.ts` crea el adaptador PostgreSQL a partir de configuración recibida; no lee variables globales ni se conecta al importar el archivo.
+- `src/db/database.ts` expone el contrato de consultas/transacciones y su implementación PostgreSQL.
+- `src/app.ts` construye Express y recibe por inyección sus dependencias y configuración HTTP.
+- `src/server.ts` es el punto de composición: carga `.env`, valida configuración, crea la base de datos, comprueba la conexión, inicia HTTP y cierra recursos al detenerse.
+- `migrations/` contiene cambios del esquema y se ejecutan antes del despliegue. El arranque del servidor no crea ni modifica tablas.
+
 ## Capas
 
 - **presentation**: rutas, controladores y DTOs. Recibe HTTP y responde HTTP.
@@ -9,6 +18,19 @@ Esta estructura separa el backend por responsabilidades para poder migrar el sis
 - **domain**: entidades y contratos del negocio. No depende de Express ni de PostgreSQL.
 - **infrastructure**: implementaciones técnicas, como SQL, repositorios y adaptadores.
 - **shared**: utilidades comunes, errores y logging.
+
+## Reglas de dependencias
+
+- `server.ts` es el único punto que crea y conecta implementaciones concretas; las entrega al resto mediante contratos.
+- `app.ts` configura HTTP, pero no crea el pool ni lee directamente variables de entorno.
+- El dominio no depende de presentación, base de datos ni servicios externos.
+- Aplicación depende del dominio y de contratos; no importa repositorios PostgreSQL concretos.
+- Infraestructura implementa contratos y puede depender del dominio/aplicación.
+- Presentación traduce HTTP y delega el trabajo; no contiene SQL ni crea conexiones.
+- Un módulo no importa la infraestructura interna de otro módulo. La comunicación entre módulos se define mediante contratos/casos de uso.
+- Las utilidades compartidas son técnicas y genuinamente transversales; las reglas de negocio permanecen dentro de su módulo.
+
+Estas reglas son la guía para código nuevo y para migraciones graduales; no implican mover todos los módulos existentes en este paso.
 
 ## Flujo recomendado
 

@@ -1,5 +1,4 @@
-import { Client } from "pg";
-
+import type { Database } from "../../../../db/database";
 export type TipoProductoDigital = {
   id: number;
   nombre: string;
@@ -86,7 +85,7 @@ export type ConfiguracionComercial = {
 };
 
 export class PgDigitalCostosRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   private async logAudit(
     tabla: string,

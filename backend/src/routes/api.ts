@@ -1,5 +1,5 @@
+import type { Database } from "../db/database";
 import express from "express";
-import { Client } from "pg";
 
 // ── Módulos producción (arquitectura limpia propia) ───────────────────────────
 import { createClienteRoutes }             from "../presentation/routes/clientes/clienteRoutes";
@@ -27,7 +27,7 @@ import { createDigitalCostosRoutes }      from "../presentation/routes/digitalCo
 import { createCertificadoRoutes }        from "../presentation/routes/certificados/certificadoRoutes";
 import uploadRoutes                        from "./upload-simple";
 
-export default (client: Client) => {
+export default (client: Database) => {
   const router = express.Router();
 
   console.log("🔧 [API Routes] Registrando rutas...");

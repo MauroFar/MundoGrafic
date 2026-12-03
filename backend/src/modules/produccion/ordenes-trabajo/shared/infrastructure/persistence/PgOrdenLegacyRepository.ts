@@ -1,3 +1,4 @@
+import type { Database } from "../../../../../../db/database";
 /**
  * PgOrdenLegacyRepository
  * ──────────────────────────────────────────────────────────────────────────
@@ -5,7 +6,7 @@
  * como fue construido: nombre_cliente, fecha_creacion, etc.
  * Coexiste con PgOrdenCommandRepository (esquema clean) sin conflicto.
  */
-import { Client } from 'pg';
+
 import { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
 
 export interface CreateOrdenLegacyInput {
@@ -48,7 +49,7 @@ export interface UpdateOrdenLegacyInput {
 }
 
 export class PgOrdenLegacyRepository implements IOrdenLegacyRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   // ─── CREATE ────────────────────────────────────────────────────────────────
 

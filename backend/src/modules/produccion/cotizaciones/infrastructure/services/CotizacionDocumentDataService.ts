@@ -1,7 +1,6 @@
-import { Client } from "pg";
-
+import type { Database } from "../../../../../db/database";
 export class CotizacionDocumentDataService {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async getCotizacionDocumentData(id: number) {
     const cotizacionQuery = `

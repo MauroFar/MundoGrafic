@@ -1,12 +1,12 @@
+import type { Database } from "../../../../../../db/database";
 /**
  * PgProduccionRepository
  * Encapsula todas las queries del módulo de producción:
  * órdenes en producción, workflow, métricas, trazabilidad.
  */
-import { Client } from 'pg';
 
 export class PgProduccionRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   // ─── ÓRDENES EN PRODUCCIÓN (Kanban) ────────────────────────────────────────
 

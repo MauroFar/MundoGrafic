@@ -1,5 +1,5 @@
+import type { Database } from "../../../../../db/database";
 import nodemailer from "nodemailer";
-import { Client } from "pg";
 
 export interface DestinatarioEmail {
   email: string;
@@ -19,7 +19,7 @@ export interface SendCotizacionEmailInput {
 }
 
 export class CotizacionEmailService {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   private async getSignature(userId: number) {
     let signatureHtml = "";

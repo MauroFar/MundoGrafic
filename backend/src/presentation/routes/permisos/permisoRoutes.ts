@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import checkAdminRole from "../../../middleware/checkAdminRole";
 import { PgPermisoRepository } from "../../../infrastructure/persistence/repositories/permisos/PgPermisoRepository";
@@ -9,7 +10,7 @@ import { UpdatePermisosUsuarioUseCase } from "../../../application/use-cases/per
 import { VerificarPermisoUseCase } from "../../../application/use-cases/permisos/VerificarPermisoUseCase";
 import { PermisoController } from "../../controllers/permisos/PermisoController";
 
-export const createPermisoRoutes = (client: Client) => {
+export const createPermisoRoutes = (client: Database) => {
   const router = Router();
 
   const repo            = new PgPermisoRepository(client);

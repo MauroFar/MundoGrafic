@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import { PgPrensaRepository } from "../../../infrastructure/persistence/repositories/prensas/PgPrensaRepository";
 import { ListPrensasUseCase } from "../../../application/use-cases/prensas/ListPrensasUseCase";
@@ -8,7 +9,7 @@ import { UpdatePrensaUseCase } from "../../../application/use-cases/prensas/Upda
 import { DeactivatePrensaUseCase } from "../../../application/use-cases/prensas/DeactivatePrensaUseCase";
 import { PrensaController } from "../../controllers/prensas/PrensaController";
 
-export const createPrensaRoutes = (client: Client) => {
+export const createPrensaRoutes = (client: Database) => {
   const router = Router();
 
   const repo             = new PgPrensaRepository(client);

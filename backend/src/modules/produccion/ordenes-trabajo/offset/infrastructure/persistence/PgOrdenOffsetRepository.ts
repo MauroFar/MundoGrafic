@@ -1,4 +1,4 @@
-import { Client } from 'pg';
+import type { Database } from "../../../../../../db/database";
 import { DetalleOrdenOffsetData, CreateDetalleOffsetInput, MaterialAdicionalOffsetData } from '../../domain/entities/types';
 
 /**
@@ -59,7 +59,7 @@ export interface CreateProductoOffsetFullInput {
 }
 
 export class PgOrdenOffsetRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   // ─── DETALLE SIMPLE (usado por use-cases de lectura/creación unitaria) ─────
 

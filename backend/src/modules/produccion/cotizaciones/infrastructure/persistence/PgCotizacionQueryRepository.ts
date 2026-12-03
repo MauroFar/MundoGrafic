@@ -1,8 +1,8 @@
-import { Client } from "pg";
+import type { Database } from "../../../../../db/database";
 import { CotizacionQueryRepository, ListCotizacionesInput } from "../../domain/repositories/CotizacionQueryRepository";
 
 export class PgCotizacionQueryRepository implements CotizacionQueryRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async listCotizaciones(input: ListCotizacionesInput): Promise<any[]> {
     const { busqueda, fechaDesde, fechaHasta, limite, offset = 0, tipo, userId, userRol } = input;

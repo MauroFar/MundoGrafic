@@ -1,4 +1,3 @@
-import { Client } from 'pg';
 import { OrdenTrabajoBaseData, CreateOrdenBaseInput } from '../../types';
 
 /**

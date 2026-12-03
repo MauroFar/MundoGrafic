@@ -1,8 +1,8 @@
-import { Client } from "pg";
+import type { Database } from "../../../../../db/database";
 import { CotizacionCodeRepository } from "../../domain/repositories/CotizacionCodeRepository";
 
 export class PgCotizacionCodeRepository implements CotizacionCodeRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async getNextCotizacionCode(): Promise<string> {
     try {

@@ -1,4 +1,4 @@
-import { Client } from 'pg';
+import type { Database } from "../../../../../../db/database";
 import { DetalleOrdenDigitalData, CreateDetalleDigitalInput } from '../../domain/entities/types';
 
 /**
@@ -70,7 +70,7 @@ export interface CreateProductoDigitalFullInput {
 }
 
 export class PgOrdenDigitalRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   // ─── DETALLE SIMPLE (usado por use-cases de lectura/creación unitaria) ─────
 

@@ -1,4 +1,4 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { CertificadoRepository } from "../../../../domain/repositories/certificados/CertificadoRepository";
 import {
   Certificado,
@@ -9,7 +9,7 @@ import {
 } from "../../../../domain/entities/certificados/Certificado";
 
 export class PgCertificadoRepository implements CertificadoRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   // ── READ ────────────────────────────────────────────────────────────────────
 
@@ -66,8 +66,7 @@ export class PgCertificadoRepository implements CertificadoRepository {
   // ── CREATE ──────────────────────────────────────────────────────────────────
 
   async create(input: CertificadoCreateInput): Promise<{ id: number; numero_certificado: string | null }> {
-    await this.client.query("BEGIN");
-    try {
+    return this.client.transaction(async () => {
       const r = await this.client.query(
         `INSERT INTO certificado_calidad (
            numero_certificado, fecha_creacion, fecha_elaboracion, fecha_caducidad,
@@ -104,19 +103,14 @@ export class PgCertificadoRepository implements CertificadoRepository {
       const certId: number = r.rows[0].id;
       await this._insertMediciones(certId, input.caracteristicas ?? [], input.espesor_mm ?? null);
 
-      await this.client.query("COMMIT");
       return { id: certId, numero_certificado: r.rows[0].numero_certificado };
-    } catch (err) {
-      await this.client.query("ROLLBACK");
-      throw err;
-    }
+    });
   }
 
   // ── UPDATE ──────────────────────────────────────────────────────────────────
 
   async update(id: number, input: CertificadoUpdateInput): Promise<void> {
-    await this.client.query("BEGIN");
-    try {
+    await this.client.transaction(async () => {
       await this.client.query(
         `UPDATE certificado_calidad SET
            fecha_creacion     = COALESCE(NULLIF($1,'')::timestamptz, now()),
@@ -161,12 +155,7 @@ export class PgCertificadoRepository implements CertificadoRepository {
         [id],
       );
       await this._insertMediciones(id, input.caracteristicas ?? [], input.espesor_mm ?? null);
-
-      await this.client.query("COMMIT");
-    } catch (err) {
-      await this.client.query("ROLLBACK");
-      throw err;
-    }
+    });
   }
 
   // ── DELETE ──────────────────────────────────────────────────────────────────

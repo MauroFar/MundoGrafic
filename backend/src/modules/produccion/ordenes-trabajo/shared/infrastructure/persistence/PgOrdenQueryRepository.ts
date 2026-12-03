@@ -1,10 +1,10 @@
-import { Client } from 'pg';
+import type { Database } from "../../../../../../db/database";
 import { OrdenTrabajoBase } from '../../domain/entities/OrdenTrabajoBase';
 import { OrdenSearchFilters, OrdenTrabajoBaseData } from '../../types';
 import { IOrdenQueryRepository } from '../../domain/repositories/IOrdenQueryRepository';
 
 export class PgOrdenQueryRepository implements IOrdenQueryRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findByFilters(filters: OrdenSearchFilters): Promise<OrdenTrabajoBase[]> {
     let query = `

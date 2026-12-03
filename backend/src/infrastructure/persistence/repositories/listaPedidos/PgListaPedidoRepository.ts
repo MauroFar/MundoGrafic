@@ -1,9 +1,9 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { ListaPedidoRepository } from "../../../../domain/repositories/listaPedidos/ListaPedidoRepository";
 import { ListaPedido, ListaPedidoCreateInput, ListaPedidoUpdateInput, TipoPedido } from "../../../../domain/entities/listaPedidos/ListaPedido";
 
 export class PgListaPedidoRepository implements ListaPedidoRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findAll(tipo?: TipoPedido, cotizacionId?: number): Promise<ListaPedido[]> {
     const conditions: string[] = [];

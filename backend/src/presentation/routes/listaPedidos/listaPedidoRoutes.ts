@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import { checkPermission } from "../../../middleware/checkPermission";
 import { PgListaPedidoRepository } from "../../../infrastructure/persistence/repositories/listaPedidos/PgListaPedidoRepository";
@@ -10,7 +11,7 @@ import { DeletePedidoUseCase } from "../../../application/use-cases/listaPedidos
 import { GetPedidoByIdUseCase } from "../../../application/use-cases/listaPedidos/GetPedidoByIdUseCase";
 import { ListaPedidoController } from "../../controllers/listaPedidos/ListaPedidoController";
 
-export const createListaPedidoRoutes = (client: Client) => {
+export const createListaPedidoRoutes = (client: Database) => {
   const router = Router();
 
   const repo          = new PgListaPedidoRepository(client);

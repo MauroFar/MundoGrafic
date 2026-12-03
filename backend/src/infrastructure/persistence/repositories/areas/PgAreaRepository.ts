@@ -1,9 +1,9 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { AreaRepository } from "../../../../domain/repositories/areas/AreaRepository";
 import { Area, AreaCreateInput, AreaUpdateInput } from "../../../../domain/entities/areas/Area";
 
 export class PgAreaRepository implements AreaRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findActive(): Promise<Array<Pick<Area, "id" | "nombre" | "descripcion">>> {
     const result = await this.client.query(

@@ -1,5 +1,6 @@
+import type { Database } from "../../../../../../db/database";
 import { Router } from 'express';
-import { Client } from 'pg';
+
 import authRequired from '../../../../../../middleware/auth';
 import checkPermission from '../../../../../../middleware/checkPermission';
 import { PgOrdenDigitalRepository } from '../../infrastructure/persistence/PgOrdenDigitalRepository';
@@ -13,7 +14,7 @@ import { ChangeDigitalEstadoUseCase } from '../../application/use-cases/ChangeDi
 import { GetDigitalEstadoHistorialUseCase } from '../../application/use-cases/GetDigitalEstadoHistorialUseCase';
 import { CancelDigitalProduccionUseCase } from '../../application/use-cases/CancelDigitalProduccionUseCase';
 
-export function createOrdenDigitalRoutes(client: Client) {
+export function createOrdenDigitalRoutes(client: Database) {
   const router = Router({ mergeParams: true });
   const detalleRepo = new PgOrdenDigitalRepository(client);
   const productoRepo = new PgProductoDigitalRepository(client);

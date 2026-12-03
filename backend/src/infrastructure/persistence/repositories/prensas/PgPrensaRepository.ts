@@ -1,9 +1,9 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { PrensaRepository } from "../../../../domain/repositories/prensas/PrensaRepository";
 import { Prensa, PrensaCreateInput, PrensaUpdateInput } from "../../../../domain/entities/prensas/Prensa";
 
 export class PgPrensaRepository implements PrensaRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findAllActive(): Promise<Prensa[]> {
     const r = await this.client.query(

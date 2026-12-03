@@ -1,9 +1,10 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import { PgRucRepository } from "../../../infrastructure/persistence/repositories/rucs/PgRucRepository";
 import { ListRucsUseCase } from "../../../application/use-cases/rucs/ListRucsUseCase";
 
-export const createRucRoutes = (client: Client) => {
+export const createRucRoutes = (client: Database) => {
   const router = Router();
 
   const repo       = new PgRucRepository(client);

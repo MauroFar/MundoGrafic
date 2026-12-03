@@ -1,8 +1,8 @@
-import { Client } from 'pg';
+import type { Database } from "../../../../../../db/database";
 import { ProductoOrdenOffsetData, CreateProductoOffsetInput } from '../../domain/entities/types';
 
 export class PgProductoOffsetRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async create(input: CreateProductoOffsetInput): Promise<ProductoOrdenOffsetData> {
     const result = await this.client.query(

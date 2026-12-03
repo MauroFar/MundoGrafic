@@ -1,5 +1,6 @@
+import type { Database } from "../../../../../db/database";
 import { Router } from 'express';
-import { Client } from 'pg';
+
 import authRequired from '../../../../../middleware/auth';
 import checkPermission from '../../../../../middleware/checkPermission';
 import { userHasAdminRole } from '../../../../../shared/security/userRoles';
@@ -32,7 +33,7 @@ import { SaveEjecucionUseCase } from '../../shared/application/use-cases/SaveEje
 import { createOrdenDigitalRoutes } from '../../digital/presentation/routes/digitalRoutes';
 import { createOrdenOffsetRoutes } from '../../offset/presentation/routes/offsetRoutes';
 
-export function createOrdenesTrabajoModuleRoutes(client: Client) {
+export function createOrdenesTrabajoModuleRoutes(client: Database) {
   const router = Router();
 
   // ── Construir repositorios ─────────────────────────────────────────────────
@@ -49,17 +50,8 @@ export function createOrdenesTrabajoModuleRoutes(client: Client) {
 
   // ── Helpers de infraestructura compartidos por varios use-cases ───────────
 
-  const runInTransaction = async <T>(fn: () => Promise<T>): Promise<T> => {
-    await client.query('BEGIN');
-    try {
-      const result = await fn();
-      await client.query('COMMIT');
-      return result;
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    }
-  };
+  const runInTransaction = <T>(fn: () => Promise<T>): Promise<T> =>
+    client.transaction(fn);
 
   const registrarEventoTrazabilidad = async (
     ordenId: number,

@@ -1,8 +1,8 @@
+import type { Database } from "../../../../../../db/database";
 /**
  * PgEjecucionEtapaRepository
  * Gestiona los registros de ejecución de etapa por operario.
  */
-import { Client } from 'pg';
 
 export interface SaveEjecucionInput {
   orden_trabajo_id: number;
@@ -21,7 +21,7 @@ export interface SaveEjecucionInput {
 }
 
 export class PgEjecucionEtapaRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async save(input: SaveEjecucionInput): Promise<any> {
     const result = await this.client.query(

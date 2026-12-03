@@ -1,4 +1,4 @@
-import { Client } from "pg";
+import type { Database } from "../../../../../db/database";
 import {
   CotizacionDetalleRepository,
   CreateCotizacionDetalleInput,
@@ -55,7 +55,7 @@ const normalizarEscalas = (escalas: any[] = []) => {
 };
 
 export class PgCotizacionDetalleRepository implements CotizacionDetalleRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   private async obtenerEscalasDetalle(detalleId: number) {
     const escalasQuery = `

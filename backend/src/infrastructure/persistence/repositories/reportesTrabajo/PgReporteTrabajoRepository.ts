@@ -1,4 +1,4 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { ReporteTrabajoRepository } from "../../../../domain/repositories/reportesTrabajo/ReporteTrabajoRepository";
 import {
   ReporteTrabajo,
@@ -8,7 +8,7 @@ import {
 } from "../../../../domain/entities/reportesTrabajo/ReporteTrabajo";
 
 export class PgReporteTrabajoRepository implements ReporteTrabajoRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findByFilters(filters: ReporteTrabajoFilters): Promise<ReporteTrabajo[]> {
     const conditions: string[] = [];

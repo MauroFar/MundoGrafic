@@ -1,8 +1,8 @@
-import { Client } from 'pg';
+import type { Database } from "../../../../../../db/database";
 import { EstadoOrdenDigitalData, EstadoOrdenDigitalHistorialData } from '../../domain/entities/types';
 
 export class PgEstadoOrdenDigitalRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async getActiveStates(): Promise<EstadoOrdenDigitalData[]> {
     const result = await this.client.query(

@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import checkPermission from "../../../middleware/checkPermission";
 import { PgClienteRepository } from "../../../infrastructure/persistence/repositories/clientes/PgClienteRepository";
@@ -11,7 +12,7 @@ import { UpdateClienteUseCase } from "../../../application/use-cases/clientes/Up
 import { DeleteClienteUseCase } from "../../../application/use-cases/clientes/DeleteClienteUseCase";
 import { ClienteController } from "../../controllers/clientes/ClienteController";
 
-export const createClienteRoutes = (client: Client) => {
+export const createClienteRoutes = (client: Database) => {
   const router = Router();
 
   const clienteRepository = new PgClienteRepository(client);

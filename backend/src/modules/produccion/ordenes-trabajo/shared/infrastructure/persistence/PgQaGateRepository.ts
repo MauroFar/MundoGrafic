@@ -1,8 +1,8 @@
+import type { Database } from "../../../../../../db/database";
 /**
  * PgQaGateRepository
  * Gestiona los gates de control de calidad (QA) por etapa.
  */
-import { Client } from 'pg';
 
 export interface CreateQaGateInput {
   orden_trabajo_id: number;
@@ -30,7 +30,7 @@ export interface UpdateQaGateInput {
 }
 
 export class PgQaGateRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async create(input: CreateQaGateInput): Promise<any> {
     // Determinar próximo intento

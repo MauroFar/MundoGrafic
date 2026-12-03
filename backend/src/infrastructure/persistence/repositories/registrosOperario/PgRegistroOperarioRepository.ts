@@ -1,4 +1,4 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { RegistroOperarioRepository } from "../../../../domain/repositories/registrosOperario/RegistroOperarioRepository";
 import {
   RegistroOperario,
@@ -7,7 +7,7 @@ import {
 } from "../../../../domain/entities/registrosOperario/RegistroOperario";
 
 export class PgRegistroOperarioRepository implements RegistroOperarioRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findByFilters(filters: RegistroOperarioFilters): Promise<RegistroOperario[]> {
     const params: any[] = [];

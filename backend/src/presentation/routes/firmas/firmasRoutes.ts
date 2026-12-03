@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired from "../../../middleware/auth";
 import path from "path";
 import fs from "fs/promises";
@@ -9,7 +10,7 @@ import multer from "multer";
  * Firmas — infraestructura de archivos (subida/servido/borrado de imágenes).
  * No tiene lógica de dominio: opera sobre el sistema de archivos directamente.
  */
-export const createFirmasRoutes = (_client: Client) => {
+export const createFirmasRoutes = (_client: Database) => {
   const router = Router();
 
   // ── Multer ──────────────────────────────────────────────────────────────────

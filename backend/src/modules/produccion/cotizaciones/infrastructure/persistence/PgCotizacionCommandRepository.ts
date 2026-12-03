@@ -1,4 +1,4 @@
-import { Client } from "pg";
+import type { Database } from "../../../../../db/database";
 import {
   ChangeEstadoCotizacionResult,
   CotizacionCommandRepository,
@@ -9,7 +9,7 @@ import {
 } from "../../domain/repositories/CotizacionCommandRepository";
 
 export class PgCotizacionCommandRepository implements CotizacionCommandRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async createCotizacion(input: CreateCotizacionInput): Promise<any> {
     const estado = "pendiente";

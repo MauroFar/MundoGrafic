@@ -1,4 +1,4 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { UsuarioRepository } from "../../../../domain/repositories/usuarios/UsuarioRepository";
 import { UsuarioResumen, UsuarioVendedor } from "../../../../domain/entities/usuarios/Usuario";
 import {
@@ -10,14 +10,12 @@ import {
 import { getCrudModuleIds } from "../../../../config/permissionCatalog";
 
 export class PgUsuarioRepository implements UsuarioRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async createUser(input: CreateUsuarioRepositoryInput): Promise<UsuarioCreado> {
     const primaryAreaId = input.area_ids[0];
 
-    try {
-      await this.client.query("BEGIN");
-
+    return this.client.transaction(async () => {
       const rolResult = await this.client.query(
         "SELECT id FROM roles WHERE LOWER(nombre) = LOWER($1) AND activo = true",
         [input.rol],
@@ -53,17 +51,8 @@ export class PgUsuarioRepository implements UsuarioRepository {
       }
 
       await this.syncUserAreas(newUserId, input.area_ids);
-
-      await this.client.query("COMMIT");
       return insertResult.rows[0];
-    } catch (error) {
-      try {
-        await this.client.query("ROLLBACK");
-      } catch (_) {
-        // Ignore rollback error and throw original failure.
-      }
-      throw error;
-    }
+    });
   }
 
   async findAll(): Promise<UsuarioResumen[]> {
@@ -165,9 +154,7 @@ export class PgUsuarioRepository implements UsuarioRepository {
   async updateUser(input: UpdateUsuarioRepositoryInput): Promise<UsuarioCreado | null> {
     const primaryAreaId = input.area_ids[0];
 
-    try {
-      await this.client.query("BEGIN");
-
+    return this.client.transaction(async () => {
       const rolResult = await this.client.query(
         "SELECT id FROM roles WHERE LOWER(nombre) = LOWER($1) AND activo = true",
         [input.rol],
@@ -217,23 +204,12 @@ export class PgUsuarioRepository implements UsuarioRepository {
       }
 
       const result = await this.client.query(query, params);
-      if (result.rows.length === 0) {
-        await this.client.query("ROLLBACK");
-        return null;
-      }
+      if (result.rows.length === 0) return null;
 
       await this.syncUserRoles(input.id, rolId, additionalRoleIds);
       await this.syncUserAreas(input.id, input.area_ids);
-      await this.client.query("COMMIT");
       return result.rows[0];
-    } catch (error) {
-      try {
-        await this.client.query("ROLLBACK");
-      } catch (_) {
-        // Ignore rollback error and throw original failure.
-      }
-      throw error;
-    }
+    });
   }
 
   async deleteUser(id: number): Promise<boolean> {

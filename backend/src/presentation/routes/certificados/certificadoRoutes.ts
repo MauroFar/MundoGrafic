@@ -1,5 +1,6 @@
+import type { Database } from "../../../db/database";
 import { Router } from "express";
-import { Client } from "pg";
+
 import authRequired    from "../../../middleware/auth";
 import checkPermission from "../../../middleware/checkPermission";
 
@@ -18,7 +19,7 @@ import { PreviewCertificadoPdfUseCase }      from "../../../application/use-case
 
 import { CertificadoController }             from "../../controllers/certificados/CertificadoController";
 
-export const createCertificadoRoutes = (client: Client) => {
+export const createCertificadoRoutes = (client: Database) => {
   const router = Router();
 
   // ── Instanciar dependencias ─────────────────────────────────────────────────

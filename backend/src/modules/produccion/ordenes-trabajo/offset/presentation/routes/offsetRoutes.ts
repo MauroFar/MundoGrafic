@@ -1,5 +1,6 @@
+import type { Database } from "../../../../../../db/database";
 import { Router } from 'express';
-import { Client } from 'pg';
+
 import authRequired from '../../../../../../middleware/auth';
 import checkPermission from '../../../../../../middleware/checkPermission';
 import { PgOrdenOffsetRepository } from '../../infrastructure/persistence/PgOrdenOffsetRepository';
@@ -13,7 +14,7 @@ import { ChangeOffsetEstadoUseCase } from '../../application/use-cases/ChangeOff
 import { GetOffsetEstadoHistorialUseCase } from '../../application/use-cases/GetOffsetEstadoHistorialUseCase';
 import { CancelOffsetProduccionUseCase } from '../../application/use-cases/CancelOffsetProduccionUseCase';
 
-export function createOrdenOffsetRoutes(client: Client) {
+export function createOrdenOffsetRoutes(client: Database) {
   const router = Router({ mergeParams: true });
   const detalleRepo = new PgOrdenOffsetRepository(client);
   const productoRepo = new PgProductoOffsetRepository(client);

@@ -1,9 +1,9 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { PermisoRepository } from "../../../../domain/repositories/permisos/PermisoRepository";
 import { Permiso, PermisoUpsertInput } from "../../../../domain/entities/permisos/Permiso";
 
 export class PgPermisoRepository implements PermisoRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findByUsuario(usuarioId: number): Promise<Permiso[]> {
     const r = await this.client.query(
@@ -55,8 +55,7 @@ export class PgPermisoRepository implements PermisoRepository {
   }
 
   async replaceAll(usuarioId: number, permisos: PermisoUpsertInput[]): Promise<void> {
-    await this.client.query("BEGIN");
-    try {
+    await this.client.transaction(async () => {
       await this.client.query(
         "DELETE FROM usuarios_permisos WHERE usuario_id = $1",
         [usuarioId]
@@ -69,10 +68,6 @@ export class PgPermisoRepository implements PermisoRepository {
           [usuarioId, p.modulo, p.puede_crear, p.puede_leer, p.puede_editar, p.puede_eliminar]
         );
       }
-      await this.client.query("COMMIT");
-    } catch (err) {
-      await this.client.query("ROLLBACK");
-      throw err;
-    }
+    });
   }
 }

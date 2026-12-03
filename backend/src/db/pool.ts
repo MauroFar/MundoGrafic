@@ -1,16 +1,26 @@
 import { Pool } from 'pg';
+import { PostgresDatabase } from "./database";
 
-// Configuración de conexión a PostgreSQL
-const pool = new Pool({
-  user: process.env.DB_USER,
-  host: process.env.DB_HOST,
-  database: process.env.DB_NAME,
-  password: process.env.DB_PASSWORD,
-  port: parseInt(process.env.DB_PORT || '5432'),
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
-});
+export interface PostgresConnectionConfig {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+}
 
-export default pool;
+export const createPostgresDatabase = (config: PostgresConnectionConfig): PostgresDatabase => {
+  const pool = new Pool({
+    ...config,
+    max: 20,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 2000,
+  });
+
+  pool.on("error", (error) => {
+    console.error("Error en una conexión inactiva del pool de PostgreSQL:", error);
+  });
+
+  return new PostgresDatabase(pool);
+};
 

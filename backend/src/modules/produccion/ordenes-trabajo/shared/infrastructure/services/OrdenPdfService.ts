@@ -1,3 +1,4 @@
+import type { Database } from "../../../../../../db/database";
 /**
  * OrdenPdfService
  * Genera PDFs de órdenes de trabajo (offset y digital) usando Puppeteer.
@@ -6,10 +7,9 @@
 import path from 'path';
 import fs from 'fs/promises';
 import puppeteer from 'puppeteer';
-import { Client } from 'pg';
 
 export class OrdenPdfService {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   // ─── OBTENER DATOS ────────────────────────────────────────────────────────
 

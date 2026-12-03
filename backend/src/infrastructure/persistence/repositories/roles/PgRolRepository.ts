@@ -1,9 +1,9 @@
-import { Client } from "pg";
+import type { Database } from "../../../../db/database";
 import { RolRepository } from "../../../../domain/repositories/roles/RolRepository";
 import { Rol, RolCreateInput, RolUpdateInput } from "../../../../domain/entities/roles/Rol";
 
 export class PgRolRepository implements RolRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findActive(): Promise<Array<Pick<Rol, "id" | "nombre" | "descripcion">>> {
     const result = await this.client.query(

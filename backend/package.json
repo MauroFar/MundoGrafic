@@ -12,6 +12,8 @@
     "watch": "tsc --watch",
     "clean": "rm -rf dist",
     "prebuild": "npm run clean",
+    "test:db-pool": "npm run build && node --test tests/database.transaction.test.js",
+    "test:foundation": "npm run build && node --test tests/database.transaction.test.js tests/runtime-config.test.js",
     "backup": "node backup-current-db.js",
     "validate:offset": "ts-node-dev --transpile-only scripts/validate_offset_fields.ts",
     "test:smoke:clientes-areas": "node scripts/smoke_clientes_areas.js"

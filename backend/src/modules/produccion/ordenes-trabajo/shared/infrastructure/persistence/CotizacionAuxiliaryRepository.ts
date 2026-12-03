@@ -1,7 +1,6 @@
-import { Client } from 'pg';
-
+import type { Database } from "../../../../../../db/database";
 export class CotizacionAuxiliaryRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async getDatosCotizacion(cotizacionId: number): Promise<any> {
     const result = await this.client.query(

@@ -1,4 +1,4 @@
-import { Client } from 'pg';
+import type { Database } from "../../../../db/database";
 import {
   CategoriaInstruccionOffset,
   InstruccionOffset,
@@ -13,7 +13,7 @@ const TABLE_BY_CATEGORY: Record<CategoriaInstruccionOffset, string> = {
 };
 
 export class PgInstruccionOffsetRepository implements InstruccionOffsetRepository {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Database) {}
 
   async findAll(categoria: CategoriaInstruccionOffset): Promise<InstruccionOffset[]> {
     const table = TABLE_BY_CATEGORY[categoria];

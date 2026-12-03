@@ -1,4 +1,3 @@
-import { Client } from 'pg';
 import { OrdenTrabajoBase } from '../entities/OrdenTrabajoBase';
 import { OrdenSearchFilters } from '../../types';
 
