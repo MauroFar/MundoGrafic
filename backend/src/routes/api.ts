@@ -1,4 +1,5 @@
 import type { Database } from "../db/database";
+import type { IdentityAccessModule } from "../modules/identidad-acceso";
 import express from "express";
 
 // ── Módulos producción (arquitectura limpia propia) ───────────────────────────
@@ -7,9 +8,7 @@ import { createCotizacionesModuleRoutes }  from "../modules/produccion/cotizacio
 import { createOrdenesTrabajoModuleRoutes } from "../modules/produccion/ordenes-trabajo/presentation/routes/ordenTrabajoModuleRoutes";
 
 // ── Módulos globales de arquitectura limpia ───────────────────────────────────
-import { createUsuarioRoutes }             from "../presentation/routes/usuarios/usuarioRoutes";
 import { createAreaRoutes }                from "../presentation/routes/areas/areaRoutes";
-import { createRolRoutes }                 from "../presentation/routes/roles/rolRoutes";
 import { createFirmasRoutes }              from "../presentation/routes/firmas/firmasRoutes";
 
 // ── Módulos migrados a arquitectura limpia ────────────────────────────────────
@@ -19,7 +18,6 @@ import { createInstruccionOffsetRoutes }  from "../presentation/routes/instrucci
 import { createReporteTrabajoRoutes }     from "../presentation/routes/reportesTrabajo/reporteTrabajoRoutes";
 import { createRegistroOperarioRoutes }   from "../presentation/routes/registrosOperario/registroOperarioRoutes";
 import { createListaPedidoRoutes }        from "../presentation/routes/listaPedidos/listaPedidoRoutes";
-import { createPermisoRoutes }            from "../presentation/routes/permisos/permisoRoutes";
 import { createChatRoutes }               from "../presentation/routes/chat/chatRoutes";
 import { createDigitalCostosRoutes }      from "../presentation/routes/digitalCostos/digitalCostosRoutes";
 
@@ -27,15 +25,14 @@ import { createDigitalCostosRoutes }      from "../presentation/routes/digitalCo
 import { createCertificadoRoutes }        from "../presentation/routes/certificados/certificadoRoutes";
 import uploadRoutes                        from "./upload-simple";
 
-export default (client: Database) => {
+export default (client: Database, identityAccess: IdentityAccessModule) => {
   const router = express.Router();
 
   console.log("🔧 [API Routes] Registrando rutas...");
 
   // ── Autenticación y gestión de acceso ──────────────────────────────────────
-  router.use("/usuarios", createUsuarioRoutes(client));
+  router.use(identityAccess.apiRoutes);
   router.use("/areas",    createAreaRoutes(client));
-  router.use("/roles",    createRolRoutes(client));
   router.use("/firmas",   createFirmasRoutes(client));
 
   // ── Catálogos / referencia ──────────────────────────────────────────────────
@@ -56,9 +53,6 @@ export default (client: Database) => {
 
   // ── Lista de pedidos ─────────────────────────────────────────────────────────
   router.use("/lista-pedidos", createListaPedidoRoutes(client));
-
-  // ── Permisos ─────────────────────────────────────────────────────────────────
-  router.use("/permisos", createPermisoRoutes(client));
 
   // ── Parámetros de costos Digital ─────────────────────────────────────────────
   router.use("/digital-costos", createDigitalCostosRoutes(client));

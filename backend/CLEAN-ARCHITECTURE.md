@@ -32,6 +32,15 @@ Esta estructura separa el backend por responsabilidades para poder migrar el sis
 
 Estas reglas son la guía para código nuevo y para migraciones graduales; no implican mover todos los módulos existentes en este paso.
 
+## Identidad y acceso
+
+- `src/modules/identidad-acceso/` agrupa autenticación, usuarios y autorización (roles y permisos).
+- `createIdentityAccessModule` recibe el `Database` de la base común y compone sus rutas y servicios; no crea conexiones ni pools.
+- `app.ts` monta autenticación en `/api/auth` y las rutas de usuarios, roles y permisos bajo `/api`.
+- El punto de entrada `src/modules/identidad-acceso/index.ts` publica la API de guards para que otros módulos reutilicen autenticación y autorización sin importar sus implementaciones internas.
+- Los middleware de `src/middleware/` y las funciones de roles compartidas se conservan como adaptadores para las rutas existentes. El código nuevo debe consumir el punto de entrada público del módulo.
+- Se conserva el modelo actual de permisos CRUD asignados a usuarios; esta reorganización no cambia el esquema ni introduce migraciones.
+
 ## Flujo recomendado
 
 1. La ruta recibe la petición.

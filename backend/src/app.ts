@@ -4,9 +4,9 @@ import path from "path";
 import fs from "fs";
 import type { Database } from "./db/database";
 
-import authRoutes   from "./routes/auth";
 import apiRoutes    from "./routes/api";
 import authRequired from "./middleware/auth";
+import { createIdentityAccessModule } from "./modules/identidad-acceso";
 
 interface AppDependencies {
   database: Database;
@@ -15,6 +15,7 @@ interface AppDependencies {
 
 export const createApp = ({ database, maintenanceFlagFile }: AppDependencies) => {
   const app = express();
+  const identityAccess = createIdentityAccessModule(database);
   const maintenanceHtmlFile = path.join(__dirname, "../public/maintenance.html");
   const announcementClients = new Set<any>();
   const announcementState: any = {
@@ -228,14 +229,14 @@ export const createApp = ({ database, maintenanceFlagFile }: AppDependencies) =>
   app.use("/uploads", express.static(path.join(__dirname, "../storage/uploads")));
 
   // ── Rutas de autenticación ────────────────────────────────────────────────────
-  app.use("/api/auth", authRoutes(database));
+  app.use("/api/auth", identityAccess.authenticationRoutes);
 
   // ── Guard legacy (mantener compatibilidad con frontend existente) ─────────────
   app.use("/api/ordenes-trabajo", authRequired(["admin", "ejecutivo", "impresion"]));
 
   // ── API principal (todas las rutas bajo /api) ─────────────────────────────────
   console.log("🚀 [Server] Registrando rutas API...");
-  app.use("/api", apiRoutes(database));
+  app.use("/api", apiRoutes(database, identityAccess));
   console.log("✅ [Server] Rutas API registradas exitosamente");
 
   // ── Test directo ──────────────────────────────────────────────────────────────
