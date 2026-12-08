@@ -1,75 +1,17 @@
 import type { Database } from "../../../../../../db/database";
 import { DetalleOrdenDigitalData, CreateDetalleDigitalInput } from '../../domain/entities/types';
+import type {
+  CreateProductoDigitalFullInput,
+  IOrdenDigitalRepository,
+  UpsertDetalleDigitalInput,
+} from "../../domain/repositories/IOrdenDigitalRepository";
 
-/**
- * Tipos extendidos para el upsert completo desde los use-cases
- */
-export interface UpsertDetalleDigitalInput {
-  orden_trabajo_id: number;
-  // Campos de detalle técnico
-  adherencia?: string | null;
-  lote_material?: string | null;
-  lote_produccion?: string | null;
-  tipo_impresion?: string | null;
-  troquel?: string | null;
-  codigo_troquel?: string | null;
-  terminado_etiqueta?: string | null;
-  terminados_especiales?: string | null;
-  cantidad_por_rollo?: string | null;
-  proveedor_material?: string | null;
-  espesor?: string | null;
-  material?: string | null;
-  impresion?: string | null;
-  observaciones?: string | null;
-  numero_salida?: string | null;
-  trazabilidad_proceso?: any;
-  // Responsables
-  vendedor?: string | null;
-  preprensa_responsable?: string | null;
-  impresion_responsable?: string | null;
-  laminado_responsable?: string | null;
-  barnizado_responsable?: string | null;
-  troquelado_flexible_responsable?: string | null;
-  troquelado_plano_responsable?: string | null;
-  rebobinado_responsable?: string | null;
-  refilado_termoencogible_responsable?: string | null;
-  sellado_termoencogible_responsable?: string | null;
-  corte_termoencogible_responsable?: string | null;
-  terminado_responsable?: string | null;
-  liberacion_producto?: string | null;
-  facturado?: string | null;
-  // Cantidades finales
-  vendedor_cantidad_final?: string | null;
-  preprensa_cantidad_final?: string | null;
-  prensa_cantidad_final?: string | null;
-  laminado_barnizado_cantidad_final?: string | null;
-  troquelado_cantidad_final?: string | null;
-  terminados_cantidad_final?: string | null;
-  liberacion_producto_cantidad_final?: string | null;
-}
+export type {
+  CreateProductoDigitalFullInput,
+  UpsertDetalleDigitalInput,
+} from "../../domain/repositories/IOrdenDigitalRepository";
 
-export interface CreateProductoDigitalFullInput {
-  orden_trabajo_id: number;
-  orden: number;
-  cantidad?: number | null;
-  cod_mg?: string | null;
-  cod_cliente?: string | null;
-  producto?: string | null;
-  avance?: number | null;
-  medida_ancho?: string | null;
-  medida_alto?: string | null;
-  cavidad?: number | null;
-  metros_impresos?: number | null;
-  gap_horizontal?: string | null;
-  gap_vertical?: string | null;
-  tamano_papel_ancho?: string | null;
-  tamano_papel_largo?: string | null;
-  numero_salida?: string | null;
-  /** Información técnica específica del producto (JSONB). NULL = hereda el cuadro general. */
-  info_tecnica?: Record<string, any> | null;
-}
-
-export class PgOrdenDigitalRepository {
+export class PgOrdenDigitalRepository implements IOrdenDigitalRepository {
   constructor(private readonly client: Database) {}
 
   // ─── DETALLE SIMPLE (usado por use-cases de lectura/creación unitaria) ─────

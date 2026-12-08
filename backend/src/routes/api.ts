@@ -1,72 +1,50 @@
 import type { Database } from "../db/database";
 import type { IdentityAccessModule } from "../modules/identidad-acceso";
+import { createChatModule } from "../modules/comunicacion";
+import { createComercialModule } from "../modules/comercial";
+import { createAreasModule } from "../modules/organizacion/areas";
 import { createEmpresasEmisorasModule } from "../modules/organizacion/empresas-emisoras";
+import { createProduccionModule } from "../modules/produccion";
 import express from "express";
 
-// ── Módulos producción (arquitectura limpia propia) ───────────────────────────
-import { createClienteRoutes }             from "../presentation/routes/clientes/clienteRoutes";
-import { createCotizacionesModuleRoutes }  from "../modules/produccion/cotizaciones/presentation/routes/cotizacionesModuleRoutes";
-import { createOrdenesTrabajoModuleRoutes } from "../modules/produccion/ordenes-trabajo/presentation/routes/ordenTrabajoModuleRoutes";
-
-// ── Módulos globales de arquitectura limpia ───────────────────────────────────
-import { createAreaRoutes }                from "../presentation/routes/areas/areaRoutes";
-import { createFirmasRoutes }              from "../presentation/routes/firmas/firmasRoutes";
-
-// ── Módulos migrados a arquitectura limpia ────────────────────────────────────
-import { createPrensaRoutes }             from "../presentation/routes/prensas/prensaRoutes";
-import { createInstruccionOffsetRoutes }  from "../presentation/routes/instruccionesOffset/instruccionOffsetRoutes";
-import { createReporteTrabajoRoutes }     from "../presentation/routes/reportesTrabajo/reporteTrabajoRoutes";
-import { createRegistroOperarioRoutes }   from "../presentation/routes/registrosOperario/registroOperarioRoutes";
-import { createListaPedidoRoutes }        from "../presentation/routes/listaPedidos/listaPedidoRoutes";
-import { createChatRoutes }               from "../presentation/routes/chat/chatRoutes";
-import { createDigitalCostosRoutes }      from "../presentation/routes/digitalCostos/digitalCostosRoutes";
-
 // ── Utilidades (infraestructura / sin dominio) ────────────────────────────────
-import { createCertificadoRoutes }        from "../presentation/routes/certificados/certificadoRoutes";
 import uploadRoutes                        from "./upload-simple";
 
 export default (client: Database, identityAccess: IdentityAccessModule) => {
   const router = express.Router();
+  const areas = createAreasModule(client, identityAccess.access);
   const empresasEmisoras = createEmpresasEmisorasModule(client);
+  const comercial = createComercialModule(client, identityAccess.access);
+  const produccion = createProduccionModule(
+    client,
+    comercial.cotizacionesParaOrdenes,
+    identityAccess.access,
+  );
+  const chat = createChatModule(client, identityAccess.access);
 
   console.log("🔧 [API Routes] Registrando rutas...");
 
   // ── Autenticación y gestión de acceso ──────────────────────────────────────
   router.use(identityAccess.apiRoutes);
-  router.use("/areas",    createAreaRoutes(client));
-  router.use("/firmas",   createFirmasRoutes(client));
+  router.use("/areas",    areas.routes);
 
   // ── Catálogos / referencia ──────────────────────────────────────────────────
   router.use("/empresas-emisoras", empresasEmisoras.routes);
   router.use("/rucs", empresasEmisoras.routes);
-  router.use("/prensas", createPrensaRoutes(client));
-  router.use("/instrucciones-offset", createInstruccionOffsetRoutes(client));
 
-  // ── Clientes ────────────────────────────────────────────────────────────────
-  router.use("/clientes", createClienteRoutes(client));
+  // ── Comercial ───────────────────────────────────────────────────────────────
+  router.use(comercial.routes);
 
-  // ── Producción ───────────────────────────────────────────────────────────────
-  router.use("/",             createCotizacionesModuleRoutes(client));   // /api/cotizaciones*
-  router.use("/ordenTrabajo", createOrdenesTrabajoModuleRoutes(client)); // /api/ordenTrabajo*
-
-  // ── Reportes y operarios ────────────────────────────────────────────────────
-  router.use("/reportesTrabajo",    createReporteTrabajoRoutes(client));
-  router.use("/registros-operario", createRegistroOperarioRoutes(client));
-
-  // ── Lista de pedidos ─────────────────────────────────────────────────────────
-  router.use("/lista-pedidos", createListaPedidoRoutes(client));
-
-  // ── Parámetros de costos Digital ─────────────────────────────────────────────
-  router.use("/digital-costos", createDigitalCostosRoutes(client));
+  // ── Producción y operaciones ─────────────────────────────────────────────────
+  router.use(produccion.routes);
 
   // ── Chat ─────────────────────────────────────────────────────────────────────
-  router.use("/chat", createChatRoutes(client));
+  router.use("/chat", chat.routes);
 
   // ── Utilidades (sin dominio) ─────────────────────────────────────────────────
   router.use("/upload",       uploadRoutes);           // multer — sin client
-  router.use("/certificados", createCertificadoRoutes(client));
 
-  // ── Test ─────────────────────────────────────────────────────────────────────
+  // ── Health check ──────────────────────────────────────────────────────────────
   router.get("/test", (_req, res: any) => {
     res.json({ message: "API funcionando correctamente" });
   });

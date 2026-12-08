@@ -4,7 +4,7 @@ import { GetModulosDisponiblesUseCase } from "../../../application/use-cases/per
 import { GetPermisosUsuarioUseCase } from "../../../application/use-cases/permisos/GetPermisosUsuarioUseCase";
 import { UpdatePermisosUsuarioUseCase } from "../../../application/use-cases/permisos/UpdatePermisosUsuarioUseCase";
 import { VerificarPermisoUseCase } from "../../../application/use-cases/permisos/VerificarPermisoUseCase";
-import { PermisoRepository } from "../../../domain/repositories/permisos/PermisoRepository";
+import { IsAdminUseCase } from "../../../application/use-cases/IsAdminUseCase";
 import { getCrudModules } from "../../../domain/catalogs/permissionCatalog";
 import { userHasAdminRole } from "../../../domain/policies/userRoles";
 
@@ -14,7 +14,7 @@ export class PermisoController {
     private readonly getPermisosUseCase: GetPermisosUsuarioUseCase,
     private readonly updateUseCase: UpdatePermisosUsuarioUseCase,
     private readonly verificarUseCase: VerificarPermisoUseCase,
-    private readonly repo: PermisoRepository,
+    private readonly isAdminUseCase: IsAdminUseCase,
   ) {}
 
   modulosDisponibles = async (req: any, res: Response) => {
@@ -31,13 +31,13 @@ export class PermisoController {
   getByUsuario = async (req: any, res: Response) => {
     try {
       const usuarioId = Number.parseInt(req.params.usuarioId, 10);
-      res.json(await this.repo.findByUsuario(usuarioId));
+      res.json(await this.getPermisosUseCase.execute(usuarioId, false));
     } catch (e) { this._handle(res, e); }
   };
 
   misPermisos = async (req: any, res: Response) => {
     try {
-      const esAdmin = userHasAdminRole(req.user) || await this.repo.isAdmin(req.user.id);
+      const esAdmin = userHasAdminRole(req.user) || await this.isAdminUseCase.execute(req.user.id);
       res.json(await this.getPermisosUseCase.execute(req.user.id, esAdmin));
     } catch (e) { this._handle(res, e); }
   };
@@ -53,7 +53,7 @@ export class PermisoController {
   verificar = async (req: any, res: Response) => {
     try {
       const { modulo, accion } = req.body;
-      const esAdmin = userHasAdminRole(req.user) || await this.repo.isAdmin(req.user.id);
+      const esAdmin = userHasAdminRole(req.user) || await this.isAdminUseCase.execute(req.user.id);
       const tiene = await this.verificarUseCase.execute(req.user.id, modulo, accion, esAdmin);
       res.json({ tiene_permiso: tiene });
     } catch (e) { this._handle(res, e); }

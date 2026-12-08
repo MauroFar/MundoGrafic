@@ -15,7 +15,7 @@ const storage = multer.diskStorage({
       await fs.mkdir(uploadDir, { recursive: true });
       cb(null, uploadDir);
     } catch (error) {
-      cb(error, '');
+      cb(error instanceof Error ? error : new Error(String(error)), '');
     }
   },
   filename: (req, file, cb) => {
@@ -101,11 +101,6 @@ router.delete('/imagen', async (req: any, res: any) => {
       mensaje: error.message 
     });
   }
-});
-
-// Ruta de prueba
-router.get('/test', (req, res) => {
-  res.json({ message: 'Upload funcionando correctamente' });
 });
 
 export default router;

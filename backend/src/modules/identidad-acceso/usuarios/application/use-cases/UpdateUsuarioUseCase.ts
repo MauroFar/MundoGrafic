@@ -1,5 +1,5 @@
 import { AppError } from "../../../../../shared/errors/AppError";
-import { PasswordHasher } from "../ports/security/PasswordHasher";
+import type { PasswordHasher } from "../../../application/ports/PasswordHasher";
 import {
   UpdateUsuarioRepositoryInput,
   UsuarioRepository,

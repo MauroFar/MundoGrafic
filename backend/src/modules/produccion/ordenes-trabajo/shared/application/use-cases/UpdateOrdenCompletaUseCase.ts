@@ -1,11 +1,11 @@
-import { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
-import { PgOrdenDigitalRepository, UpsertDetalleDigitalInput } from '../../../digital/infrastructure/persistence/PgOrdenDigitalRepository';
-import { PgOrdenOffsetRepository, UpsertDetalleOffsetInput } from '../../../offset/infrastructure/persistence/PgOrdenOffsetRepository';
+import type { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
+import type { IOrdenDigitalRepository, UpsertDetalleDigitalInput } from '../../../digital/domain/repositories/IOrdenDigitalRepository';
+import type { IOrdenOffsetRepository, UpsertDetalleOffsetInput } from '../../../offset/domain/repositories/IOrdenOffsetRepository';
 
 export interface UpdateOrdenCompletaDeps {
   ordenRepo: IOrdenLegacyRepository;
-  detalleDigitalRepo: PgOrdenDigitalRepository;
-  detalleOffsetRepo: PgOrdenOffsetRepository;
+  detalleDigitalRepo: IOrdenDigitalRepository;
+  detalleOffsetRepo: IOrdenOffsetRepository;
   runInTransaction: <T>(fn: () => Promise<T>) => Promise<T>;
 }
 

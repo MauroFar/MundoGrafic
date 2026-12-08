@@ -1,7 +1,8 @@
 import type { Database } from "../../../../../../db/database";
 import { EstadoOrdenDigitalData, EstadoOrdenDigitalHistorialData } from '../../domain/entities/types';
+import type { IEstadoOrdenDigitalRepository } from "../../domain/repositories/IEstadoOrdenDigitalRepository";
 
-export class PgEstadoOrdenDigitalRepository {
+export class PgEstadoOrdenDigitalRepository implements IEstadoOrdenDigitalRepository {
   constructor(private readonly client: Database) {}
 
   async getActiveStates(): Promise<EstadoOrdenDigitalData[]> {

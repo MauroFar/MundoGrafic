@@ -1,4 +1,5 @@
 import type { Database } from "../../../../../../db/database";
+import type { OrdenPdfGenerator } from "../../application/ports/OrdenTrabajoServices";
 /**
  * OrdenPdfService
  * Genera PDFs de órdenes de trabajo (offset y digital) usando Puppeteer.
@@ -6,9 +7,10 @@ import type { Database } from "../../../../../../db/database";
  */
 import path from 'path';
 import fs from 'fs/promises';
-import puppeteer from 'puppeteer';
 
-export class OrdenPdfService {
+const loadPuppeteer = async () => (await import('puppeteer')).default;
+
+export class OrdenPdfService implements OrdenPdfGenerator {
   constructor(private readonly client: Database) {}
 
   // ─── OBTENER DATOS ────────────────────────────────────────────────────────
@@ -188,15 +190,17 @@ export class OrdenPdfService {
     const logoBase64 = await this.readAssetBase64('images/logo-mundografic.png');
     const html = this.buildEtiquetaHtml(safePayload, logoBase64);
 
+    const puppeteer = await loadPuppeteer();
     const browser = await puppeteer.launch({
-      headless: 'new' as any,
+      headless: true,
       executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
 
     try {
       const page = await browser.newPage();
-      await page.setContent(html, { waitUntil: 'networkidle0' });
+      await page.setContent(html);
+      await page.waitForNetworkIdle({ idleTime: 500 });
       const pdfBuffer = await page.pdf({
         format: 'A4',
         landscape: false,
@@ -1049,13 +1053,15 @@ export class OrdenPdfService {
       ? this.buildHtmlDigital(data.orden, data.detalle, logoBase64, salidaBase64)
       : this.buildHtmlOffset(data.orden, data.detalle, logoBase64, salidaBase64);
 
+    const puppeteer = await loadPuppeteer();
     const browser = await puppeteer.launch({
-      headless: 'new' as any,
+      headless: true,
       executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0' });
+    await page.setContent(html);
+    await page.waitForNetworkIdle({ idleTime: 500 });
     const pdfBuffer = await page.pdf({
       format: 'A4', printBackground: true,
       margin: { top: '8mm', right: '8mm', bottom: '8mm', left: '8mm' },
@@ -1071,13 +1077,15 @@ export class OrdenPdfService {
       this.readAssetBase64('images/logo-mundografic.png'),
     ]);
     const html = this.buildHtmlOffset(orden, detalle, logoBase64, '');
+    const puppeteer = await loadPuppeteer();
     const browser = await puppeteer.launch({
-      headless: 'new' as any,
+      headless: true,
       executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0' });
+    await page.setContent(html);
+    await page.waitForNetworkIdle({ idleTime: 500 });
     const pdfBuffer = await page.pdf({
       format: 'A4', printBackground: true,
       margin: { top: '8mm', right: '8mm', bottom: '8mm', left: '8mm' },
@@ -1094,13 +1102,15 @@ export class OrdenPdfService {
       this.readAssetBase64('img/salidas.png'),
     ]);
     const html = this.buildHtmlDigital(orden, detalle, logoBase64, salidaBase64);
+    const puppeteer = await loadPuppeteer();
     const browser = await puppeteer.launch({
-      headless: 'new' as any,
+      headless: true,
       executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0' });
+    await page.setContent(html);
+    await page.waitForNetworkIdle({ idleTime: 500 });
     const pdfBuffer = await page.pdf({
       format: 'A4', printBackground: true,
       margin: { top: '8mm', right: '8mm', bottom: '8mm', left: '8mm' },

@@ -1,7 +1,8 @@
 import type { Database } from "../../../../../../db/database";
 import { ProductoOrdenOffsetData, CreateProductoOffsetInput } from '../../domain/entities/types';
+import type { IProductoOffsetRepository } from "../../domain/repositories/IProductoOffsetRepository";
 
-export class PgProductoOffsetRepository {
+export class PgProductoOffsetRepository implements IProductoOffsetRepository {
   constructor(private readonly client: Database) {}
 
   async create(input: CreateProductoOffsetInput): Promise<ProductoOrdenOffsetData> {

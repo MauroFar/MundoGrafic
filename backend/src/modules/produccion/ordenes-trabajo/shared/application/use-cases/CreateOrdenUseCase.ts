@@ -1,4 +1,4 @@
-import { IOrdenCommandRepository } from '../../domain/repositories/IOrdenCommandRepository';
+import type { IOrdenCommandRepository } from '../../domain/repositories/IOrdenCommandRepository';
 import { CreateOrdenBaseInput, OrdenTrabajoBaseData } from '../../types';
 
 export class CreateOrdenUseCase {

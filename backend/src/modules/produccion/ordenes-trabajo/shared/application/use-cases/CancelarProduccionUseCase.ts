@@ -1,4 +1,4 @@
-import { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
+import type { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
 
 export interface CancelarProduccionDeps {
   ordenRepo: IOrdenLegacyRepository;

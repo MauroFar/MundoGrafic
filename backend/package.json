@@ -7,15 +7,20 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "nodemon",
-    "dev:watch": "tsc --watch & nodemon dist/server.js",
-    "dev:fast": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "dev:watch": "tsx watch src/server.ts",
+    "dev:fast": "tsx watch src/server.ts",
     "watch": "tsc --watch",
     "clean": "rm -rf dist",
     "prebuild": "npm run clean",
+    "test": "npm run build && node --test tests/*.test.js",
     "test:db-pool": "npm run build && node --test tests/database.transaction.test.js",
     "test:foundation": "npm run build && node --test tests/database.transaction.test.js tests/runtime-config.test.js",
+    "test:architecture": "npm run build && node --test tests/ordenes-trabajo-architecture.test.js tests/ordenes-trabajo-route-use-cases.test.js tests/identidad-acceso-architecture.test.js tests/modules-architecture.test.js tests/orden-trabajo-http.test.js tests/module-authorization-http.test.js",
+    "test:anuncios": "npm run build && node --test tests/announcement-application-service.test.js tests/announcement-routes.test.js",
+    "test:costos-digitales": "npm run build && node --test tests/costos-digitales.use-cases.test.js",
+    "test:usuario-firmas": "npm run build && node --test tests/usuario-firma-imagen-storage.test.js",
     "backup": "node backup-current-db.js",
-    "validate:offset": "ts-node-dev --transpile-only scripts/validate_offset_fields.ts",
+    "validate:offset": "tsx scripts/validate_offset_fields.ts",
     "test:smoke:clientes-areas": "node scripts/smoke_clientes_areas.js"
   },
   "keywords": [],
@@ -30,10 +35,9 @@
     "jwt-decode": "^4.0.0",
     "multer": "^1.4.5-lts.1",
     "node-fetch": "^2.7.0",
-    "nodemailer": "^6.9.1",
+    "nodemailer": "^10.6.4",
     "pg": "^8.16.3",
-    "puppeteer": "^19.7.0",
-    "sharp": "^0.34.2"
+    "puppeteer": "^26.0.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -44,8 +48,8 @@
     "@types/node": "^24.0.8",
     "@types/nodemailer": "^6.4.14",
     "@types/pg": "^8.10.9",
-    "nodemon": "^2.0.22",
-    "ts-node-dev": "^2.0.0",
+    "nodemon": "3.1.11",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.3"
   }
 }

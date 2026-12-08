@@ -1,11 +1,11 @@
-import { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
-import { PgOrdenDigitalRepository } from '../../../digital/infrastructure/persistence/PgOrdenDigitalRepository';
-import { PgOrdenOffsetRepository } from '../../../offset/infrastructure/persistence/PgOrdenOffsetRepository';
+import type { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
+import type { IOrdenDigitalRepository } from '../../../digital/domain/repositories/IOrdenDigitalRepository';
+import type { IOrdenOffsetRepository } from '../../../offset/domain/repositories/IOrdenOffsetRepository';
 
 export interface GetOrdenByIdDeps {
   ordenRepo: IOrdenLegacyRepository;
-  detalleDigitalRepo: PgOrdenDigitalRepository;
-  detalleOffsetRepo: PgOrdenOffsetRepository;
+  detalleDigitalRepo: IOrdenDigitalRepository;
+  detalleOffsetRepo: IOrdenOffsetRepository;
   /**
    * Ejecuta queries de trazabilidad que no tienen repo propio todavía.
    * Recibe el id de la orden y devuelve los tres resultados raw.

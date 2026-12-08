@@ -1,36 +1,34 @@
 import type { Database } from "../../../../../../db/database";
+import type {
+  CreateQaGateInput,
+  IQaGateRepository,
+  QaGateHistoryFilters,
+  UpdateQaGateInput,
+} from "../../domain/repositories/IQaGateRepository";
 /**
  * PgQaGateRepository
  * Gestiona los gates de control de calidad (QA) por etapa.
  */
 
-export interface CreateQaGateInput {
-  orden_trabajo_id: number;
-  etapa_id: string;
-  etapa_titulo?: string | null;
-  ejecucion_etapa_id?: number | null;
-  created_by?: string | null;
-}
+export type {
+  CreateQaGateInput,
+  UpdateQaGateInput,
+} from "../../domain/repositories/IQaGateRepository";
 
-export interface UpdateQaGateInput {
-  estado?: string | null;
-  resultado_control?: string | null;
-  inspector?: string | null;
-  turno?: string | null;
-  maquina_equipo?: string | null;
-  unidad_medida?: string | null;
-  lote_version_arte?: string | null;
-  motivo_no_conformidad?: string | null;
-  accion_correctiva?: string | null;
-  observaciones?: string | null;
-  cierre_qa_responsable?: string | null;
-  cierre_qa_fecha?: string | null;
-  cierre_qa_hora?: string | null;
-  updated_by?: string | null;
-}
-
-export class PgQaGateRepository {
+export class PgQaGateRepository implements IQaGateRepository {
   constructor(private readonly client: Database) {}
+
+  async getOrdenEstado(ordenId: number): Promise<any | null> {
+    const result = await this.client.query(
+      `SELECT ot.id, ot.tipo_orden, eod.key AS estado_digital_key, eoo.key AS estado_offset_key
+       FROM orden_trabajo ot
+       LEFT JOIN estado_orden_digital eod ON eod.id = ot.estado_orden_digital_id
+       LEFT JOIN estado_orden_offset eoo ON eoo.id = ot.estado_orden_offset_id
+       WHERE ot.id = $1 LIMIT 1`,
+      [ordenId],
+    );
+    return result.rows[0] ?? null;
+  }
 
   async create(input: CreateQaGateInput): Promise<any> {
     // Determinar próximo intento
@@ -134,10 +132,7 @@ export class PgQaGateRepository {
     return result.rows;
   }
 
-  async getHistorial(filters: {
-    desde?: string; hasta?: string; estado?: string; inspector?: string;
-    etapa_id?: string; numero_orden?: string; page?: number; limit?: number;
-  }): Promise<{ historial: any[]; total: number; kpis: any }> {
+  async getHistorial(filters: QaGateHistoryFilters): Promise<{ historial: any[]; total: number; kpis: any }> {
     const page = Math.max(1, filters.page ?? 1);
     const limit = Math.min(200, Math.max(1, filters.limit ?? 50));
     const offset = (page - 1) * limit;

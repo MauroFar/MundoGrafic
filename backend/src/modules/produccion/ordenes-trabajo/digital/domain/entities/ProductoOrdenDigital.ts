@@ -55,7 +55,7 @@ export class ProductoOrdenDigital {
    * Verifica si el producto tiene un avance completado (100%)
    */
   isCompleted(): boolean {
-    return this.avance !== null && this.avance >= 100;
+    return this.avance != null && this.avance >= 100;
   }
 
   /**

@@ -1,4 +1,10 @@
 import type { Database } from "../../../../../../db/database";
+import type {
+  CreateOrdenLegacyInput,
+  IOrdenLegacyRepository,
+  ListOrdenLegacyFilters,
+  UpdateOrdenLegacyInput,
+} from "../../domain/repositories/IOrdenLegacyRepository";
 /**
  * PgOrdenLegacyRepository
  * ──────────────────────────────────────────────────────────────────────────
@@ -7,46 +13,10 @@ import type { Database } from "../../../../../../db/database";
  * Coexiste con PgOrdenCommandRepository (esquema clean) sin conflicto.
  */
 
-import { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
-
-export interface CreateOrdenLegacyInput {
-  nombre_cliente: string;
-  orden_compra?: string | null;
-  contacto?: string | null;
-  email?: string | null;
-  telefono?: string | null;
-  fecha_creacion?: string | null;
-  fecha_entrega?: string | null;
-  fecha_aprobacion_artes?: string | null;
-  notas_observaciones?: string | null;
-  id_cotizacion?: number | null;
-  id_detalle_cotizacion?: number | null;
-  tipo_orden: string;
-  created_by: number;
-  artes_aprobados?: boolean;
-  estado_orden_offset_id?: number | null;
-  estado_orden_digital_id?: number | null;
-}
-
-export interface UpdateOrdenLegacyInput {
-  nombre_cliente?: string;
-  orden_compra?: string | null;
-  contacto?: string | null;
-  email?: string | null;
-  telefono?: string | null;
-  fecha_creacion?: string | null;
-  fecha_entrega?: string | null;
-  fecha_aprobacion_artes?: string | null;
-  notas_observaciones?: string | null;
-  id_detalle_cotizacion?: number | null;
-  tipo_orden?: string;
-  artes_aprobados?: boolean | null;
-  updated_by: number;
-  estado_orden_offset_id?: number | null;
-  estado_orden_digital_id?: number | null;
-  observacion_produccion?: string | null;
-  motivo_cancelacion?: string | null;
-}
+export type {
+  CreateOrdenLegacyInput,
+  UpdateOrdenLegacyInput,
+} from "../../domain/repositories/IOrdenLegacyRepository";
 
 export class PgOrdenLegacyRepository implements IOrdenLegacyRepository {
   constructor(private readonly client: Database) {}
@@ -185,16 +155,7 @@ export class PgOrdenLegacyRepository implements IOrdenLegacyRepository {
 
   // ─── LISTAR CON FILTROS ────────────────────────────────────────────────────
 
-  async listar(filters: {
-    busqueda?: string;
-    concepto?: string;
-    material?: string;
-    fechaDesde?: string;
-    fechaHasta?: string;
-    limite?: number;
-    tipo_orden?: string;
-    id_cotizacion?: number;
-  }): Promise<any[]> {
+  async listar(filters: ListOrdenLegacyFilters): Promise<any[]> {
     let query = `
       SELECT ot.id, ot.numero_orden, ot.nombre_cliente,
              COALESCE(
@@ -366,33 +327,91 @@ export class PgOrdenLegacyRepository implements IOrdenLegacyRepository {
     return Boolean(result.rows[0]?.bloqueada);
   }
 
-  // ─── COTIZACIONES VINCULABLES ─────────────────────────────────────────────
-
-  async getCotizacionesVinculables(busqueda?: string, limite: number = 10): Promise<any[]> {
-    const params: any[] = [];
-    let whereBusqueda = '';
-    if (busqueda) {
-      params.push(`%${busqueda}%`);
-      whereBusqueda = `AND (
-        translate(lower(CAST(c.codigo_cotizacion AS TEXT)),'áéíóúüñ','aeiouun') LIKE translate(lower($1),'áéíóúüñ','aeiouun')
-        OR translate(lower(cl.nombre_cliente),'áéíóúüñ','aeiouun') LIKE translate(lower($1),'áéíóúüñ','aeiouun')
-        OR translate(lower(cl.empresa_cliente),'áéíóúüñ','aeiouun') LIKE translate(lower($1),'áéíóúüñ','aeiouun')
-        OR EXISTS (SELECT 1 FROM detalle_cotizacion dc WHERE dc.cotizacion_id = c.id
-                   AND translate(lower(dc.detalle),'áéíóúüñ','aeiouun') LIKE translate(lower($1),'áéíóúüñ','aeiouun'))
-      )`;
-    }
-    params.push(Math.min(Math.max(limite, 1), 50));
+  async getTipoOrden(id: number): Promise<string | null> {
     const result = await this.client.query(
-      `SELECT c.id, c.codigo_cotizacion, c.fecha, c.estado,
-              cl.nombre_cliente, cl.empresa_cliente,
-              (SELECT detalle FROM detalle_cotizacion WHERE cotizacion_id = c.id ORDER BY id LIMIT 1) AS primer_detalle
-       FROM cotizaciones c
-       JOIN clientes cl ON c.cliente_id = cl.id
-       WHERE 1=1 ${whereBusqueda}
-       ORDER BY c.id DESC
-       LIMIT $${params.length}`,
-      params,
+      'SELECT tipo_orden FROM orden_trabajo WHERE id = $1',
+      [id],
     );
-    return result.rows;
+    return result.rows[0]?.tipo_orden ?? null;
   }
+
+  async linkPedidoToOrden(
+    pedidoId: number,
+    ordenId: number,
+    numeroOrden: string,
+    fechaAprobacion: string | null,
+    fechaEntrega: string | null,
+  ): Promise<void> {
+    await this.client.query(
+      `UPDATE lista_pedidos
+       SET orden_trabajo_id = $1,
+           no_op = $2,
+           fecha_aprobacion = COALESCE($3::date, fecha_aprobacion),
+           fecha_entrega = COALESCE($4::date, fecha_entrega),
+           updated_at = NOW()
+       WHERE id = $5`,
+      [ordenId, numeroOrden, fechaAprobacion, fechaEntrega, pedidoId],
+    );
+  }
+
+  async getTrazabilidadRaw(id: number): Promise<{
+    envioRow: any | null;
+    artesRow: any | null;
+    inicioRow: any | null;
+  }> {
+    const [envioRes, artesRes, inicioRes] = await Promise.all([
+      this.client.query(
+        `SELECT created_at, usuario FROM (
+           SELECT COALESCE((to_jsonb(h)->>'created_at')::timestamptz,(to_jsonb(h)->>'fecha_cambio')::timestamptz) AS created_at,
+                  COALESCE(u.nombre,'Sistema') AS usuario
+           FROM estado_orden_digital_historial h
+           LEFT JOIN usuarios u ON u.id = h.usuario_id
+           WHERE h.orden_trabajo_id = $1
+             AND lower(coalesce(h.nota,'')) LIKE '%enviad%'
+             AND lower(coalesce(h.nota,'')) LIKE '%producci%'
+           UNION ALL
+           SELECT COALESCE((to_jsonb(h)->>'created_at')::timestamptz,(to_jsonb(h)->>'fecha_cambio')::timestamptz) AS created_at,
+                  COALESCE(u.nombre,'Sistema') AS usuario
+           FROM estado_orden_offset_historial h
+           LEFT JOIN usuarios u ON u.id = h.usuario_id
+           WHERE h.orden_trabajo_id = $1
+             AND lower(coalesce(h.nota,'')) LIKE '%enviad%'
+             AND lower(coalesce(h.nota,'')) LIKE '%producci%'
+         ) x ORDER BY created_at ASC LIMIT 1`,
+        [id],
+      ),
+      this.client.query(
+        `SELECT created_at, usuario FROM (
+           SELECT COALESCE((to_jsonb(h)->>'created_at')::timestamptz,(to_jsonb(h)->>'fecha_cambio')::timestamptz) AS created_at,
+                  COALESCE(u.nombre,'Sistema') AS usuario
+           FROM estado_orden_digital_historial h
+           LEFT JOIN usuarios u ON u.id = h.usuario_id
+           WHERE h.orden_trabajo_id = $1
+             AND lower(coalesce(h.nota,'')) LIKE '%artes%'
+             AND lower(coalesce(h.nota,'')) LIKE '%aprob%'
+           UNION ALL
+           SELECT COALESCE((to_jsonb(h)->>'created_at')::timestamptz,(to_jsonb(h)->>'fecha_cambio')::timestamptz) AS created_at,
+                  COALESCE(u.nombre,'Sistema') AS usuario
+           FROM estado_orden_offset_historial h
+           LEFT JOIN usuarios u ON u.id = h.usuario_id
+           WHERE h.orden_trabajo_id = $1
+             AND lower(coalesce(h.nota,'')) LIKE '%artes%'
+             AND lower(coalesce(h.nota,'')) LIKE '%aprob%'
+         ) x ORDER BY created_at ASC LIMIT 1`,
+        [id],
+      ),
+      this.client.query(
+        `SELECT created_at, created_by, etapa_titulo, fecha_inicio, hora_inicio
+         FROM ejecucion_etapa WHERE orden_trabajo_id = $1 ORDER BY created_at ASC LIMIT 1`,
+        [id],
+      ),
+    ]);
+
+    return {
+      envioRow: envioRes.rows[0] ?? null,
+      artesRow: artesRes.rows[0] ?? null,
+      inicioRow: inicioRes.rows[0] ?? null,
+    };
+  }
+
 }

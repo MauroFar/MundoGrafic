@@ -1,7 +1,8 @@
 import type { Database } from "../../../../../../db/database";
 import { EstadoOrdenOffsetData, EstadoOrdenOffsetHistorialData } from '../../domain/entities/types';
+import type { IEstadoOrdenOffsetRepository } from "../../domain/repositories/IEstadoOrdenOffsetRepository";
 
-export class PgEstadoOrdenOffsetRepository {
+export class PgEstadoOrdenOffsetRepository implements IEstadoOrdenOffsetRepository {
   constructor(private readonly client: Database) {}
 
   async getActiveStates(): Promise<EstadoOrdenOffsetData[]> {

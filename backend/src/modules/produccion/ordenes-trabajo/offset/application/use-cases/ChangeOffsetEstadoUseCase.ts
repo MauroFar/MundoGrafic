@@ -1,7 +1,7 @@
-import { PgEstadoOrdenOffsetRepository } from '../../infrastructure/persistence/PgEstadoOrdenOffsetRepository';
+import type { IEstadoOrdenOffsetRepository } from '../../domain/repositories/IEstadoOrdenOffsetRepository';
 
 export class ChangeOffsetEstadoUseCase {
-  constructor(private readonly repo: PgEstadoOrdenOffsetRepository) {}
+  constructor(private readonly repo: IEstadoOrdenOffsetRepository) {}
 
   async execute(
     ordenTrabajoId: number,

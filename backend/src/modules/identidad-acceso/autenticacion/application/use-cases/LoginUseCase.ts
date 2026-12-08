@@ -1,8 +1,8 @@
 import { AuthUserRepository } from "../../domain/repositories/AuthUserRepository";
 import { LoginCredentials } from "../../domain/entities/LoginCredentials";
 import { AuthenticatedUser } from "../../domain/entities/AuthenticatedUser";
-import { PasswordHasher } from "../../../usuarios/application/ports/security/PasswordHasher";
-import { TokenService } from "../ports/TokenService";
+import type { PasswordHasher } from "../../../application/ports/PasswordHasher";
+import type { TokenService } from "../ports/TokenService";
 
 export interface LoginResult {
   token: string;

@@ -1,8 +1,8 @@
-import { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
-import { PgOrdenDigitalRepository, UpsertDetalleDigitalInput } from '../../../digital/infrastructure/persistence/PgOrdenDigitalRepository';
-import { PgOrdenOffsetRepository, UpsertDetalleOffsetInput } from '../../../offset/infrastructure/persistence/PgOrdenOffsetRepository';
-import { PgEstadoOrdenDigitalRepository } from '../../../digital/infrastructure/persistence/PgEstadoOrdenDigitalRepository';
-import { PgEstadoOrdenOffsetRepository } from '../../../offset/infrastructure/persistence/PgEstadoOrdenOffsetRepository';
+import type { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
+import type { IOrdenDigitalRepository, UpsertDetalleDigitalInput } from '../../../digital/domain/repositories/IOrdenDigitalRepository';
+import type { IOrdenOffsetRepository, UpsertDetalleOffsetInput } from '../../../offset/domain/repositories/IOrdenOffsetRepository';
+import type { IEstadoOrdenDigitalRepository } from '../../../digital/domain/repositories/IEstadoOrdenDigitalRepository';
+import type { IEstadoOrdenOffsetRepository } from '../../../offset/domain/repositories/IEstadoOrdenOffsetRepository';
 
 const normalizarCantidadEntera = (value: any): number | null => {
   if (value === null || value === undefined || value === '') return null;
@@ -15,10 +15,10 @@ const normalizarCantidadEntera = (value: any): number | null => {
 
 export interface CreateOrdenCompletaDeps {
   ordenRepo: IOrdenLegacyRepository;
-  detalleDigitalRepo: PgOrdenDigitalRepository;
-  detalleOffsetRepo: PgOrdenOffsetRepository;
-  estadoDigitalRepo: PgEstadoOrdenDigitalRepository;
-  estadoOffsetRepo: PgEstadoOrdenOffsetRepository;
+  detalleDigitalRepo: IOrdenDigitalRepository;
+  detalleOffsetRepo: IOrdenOffsetRepository;
+  estadoDigitalRepo: IEstadoOrdenDigitalRepository;
+  estadoOffsetRepo: IEstadoOrdenOffsetRepository;
   /** Función transaccional: ejecuta el callback dentro de BEGIN/COMMIT/ROLLBACK */
   runInTransaction: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Verificar existencia de cotización (raw query necesario) */

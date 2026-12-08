@@ -1,7 +1,7 @@
-import { PgEstadoOrdenDigitalRepository } from '../../infrastructure/persistence/PgEstadoOrdenDigitalRepository';
+import type { IEstadoOrdenDigitalRepository } from '../../domain/repositories/IEstadoOrdenDigitalRepository';
 
 export class CancelDigitalProduccionUseCase {
-  constructor(private readonly repo: PgEstadoOrdenDigitalRepository) {}
+  constructor(private readonly repo: IEstadoOrdenDigitalRepository) {}
 
   async execute(
     ordenTrabajoId: number,

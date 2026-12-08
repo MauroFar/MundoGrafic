@@ -1,50 +1,67 @@
-/**
- * IOrdenLegacyRepository
- * ──────────────────────────────────────────────────────────────────────────
- * Contrato para las operaciones sobre orden_trabajo que aún usan el
- * esquema legacy (nombre_cliente, fecha_creacion, etc.).
- *
- * Separa la dependencia concreta de PgOrdenLegacyRepository de los use-cases,
- * permitiendo testing y sustitución futura sin romper la capa de aplicación.
- */
+export interface CreateOrdenLegacyInput {
+  nombre_cliente: string;
+  orden_compra?: string | null;
+  contacto?: string | null;
+  email?: string | null;
+  telefono?: string | null;
+  fecha_creacion?: string | null;
+  fecha_entrega?: string | null;
+  fecha_aprobacion_artes?: string | null;
+  notas_observaciones?: string | null;
+  id_cotizacion?: number | null;
+  id_detalle_cotizacion?: number | null;
+  tipo_orden: string;
+  created_by: number;
+  artes_aprobados?: boolean;
+  estado_orden_offset_id?: number | null;
+  estado_orden_digital_id?: number | null;
+}
 
-import {
-  CreateOrdenLegacyInput,
-  UpdateOrdenLegacyInput,
-} from '../../infrastructure/persistence/PgOrdenLegacyRepository';
+export interface UpdateOrdenLegacyInput {
+  nombre_cliente?: string;
+  orden_compra?: string | null;
+  contacto?: string | null;
+  email?: string | null;
+  telefono?: string | null;
+  fecha_creacion?: string | null;
+  fecha_entrega?: string | null;
+  fecha_aprobacion_artes?: string | null;
+  notas_observaciones?: string | null;
+  id_detalle_cotizacion?: number | null;
+  tipo_orden?: string;
+  artes_aprobados?: boolean | null;
+  updated_by: number;
+  estado_orden_offset_id?: number | null;
+  estado_orden_digital_id?: number | null;
+  observacion_produccion?: string | null;
+  motivo_cancelacion?: string | null;
+}
+
+export interface ListOrdenLegacyFilters {
+  busqueda?: string;
+  concepto?: string;
+  material?: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  limite?: number;
+  tipo_orden?: string;
+  id_cotizacion?: number;
+}
+
+export interface OrdenLegacyTrazabilidadRaw {
+  envioRow: any | null;
+  artesRow: any | null;
+  inicioRow: any | null;
+}
 
 export interface IOrdenLegacyRepository {
-  /** Crear registro base de la orden */
   create(input: CreateOrdenLegacyInput): Promise<{ id: number; numero_orden: string }>;
-
-  /** Actualizar campos base de la orden */
   update(id: number, input: UpdateOrdenLegacyInput): Promise<any>;
-
-  /** Obtener orden completa con JOINs (clientes, cotizaciones, estados, auditoria) */
   findByIdFull(id: number): Promise<any | null>;
-
-  /** Eliminar la orden; retorna true si existía */
   delete(id: number): Promise<boolean>;
-
-  /** Siguiente número de orden (e.g. OT-000042) */
   getProximoNumero(): Promise<string>;
-
-  /** Listar con filtros y paginación */
-  listar(filters: {
-    busqueda?: string;
-    concepto?: string;
-    material?: string;
-    fechaDesde?: string;
-    fechaHasta?: string;
-    limite?: number;
-    tipo_orden?: string;
-    id_cotizacion?: number;
-  }): Promise<any[]>;
-
-  /** Marcar artes como aprobados y persistir fecha de entrega y fecha de aprobación */
+  listar(filters: ListOrdenLegacyFilters): Promise<any[]>;
   aprobarArtes(id: number, fechaEntrega: string, fechaAprobacion: string | null, userId: number | null): Promise<any>;
-
-  /** Actualizar estado de producción de la orden */
   enviarAProduccion(
     id: number,
     estadoId: number,
@@ -52,13 +69,15 @@ export interface IOrdenLegacyRepository {
     observacion: string | null,
     userId: number | null,
   ): Promise<any>;
-
-  /** Vincular cotización a la orden */
   vincularCotizacion(id: number, cotizacionId: number, userId: number | null): Promise<any>;
-
-  /** Buscar cotizaciones que pueden vincularse (estado aprobado, sin OT) */
-  getCotizacionesVinculables(busqueda?: string, limite?: number): Promise<any[]>;
-
-  /** Verificar si la orden ya fue enviada a producción */
   fueEnviadaAProduccion(id: number): Promise<boolean>;
+  getTipoOrden(id: number): Promise<string | null>;
+  linkPedidoToOrden(
+    pedidoId: number,
+    ordenId: number,
+    numeroOrden: string,
+    fechaAprobacion: string | null,
+    fechaEntrega: string | null,
+  ): Promise<void>;
+  getTrazabilidadRaw(id: number): Promise<OrdenLegacyTrazabilidadRaw>;
 }

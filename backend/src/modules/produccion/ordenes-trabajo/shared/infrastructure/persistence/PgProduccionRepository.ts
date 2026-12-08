@@ -1,11 +1,12 @@
 import type { Database } from "../../../../../../db/database";
+import type { IProduccionRepository } from "../../domain/repositories/IProduccionRepository";
 /**
  * PgProduccionRepository
  * Encapsula todas las queries del módulo de producción:
  * órdenes en producción, workflow, métricas, trazabilidad.
  */
 
-export class PgProduccionRepository {
+export class PgProduccionRepository implements IProduccionRepository {
   constructor(private readonly client: Database) {}
 
   // ─── ÓRDENES EN PRODUCCIÓN (Kanban) ────────────────────────────────────────
@@ -226,5 +227,174 @@ export class PgProduccionRepository {
       eventos: eventosRes.rows,
       totalEventos: eventosRes.rowCount,
     };
+  }
+
+  async getTipoYEstado(ordenId: number): Promise<any | null> {
+    const result = await this.client.query(
+      `SELECT ot.tipo_orden, ot.artes_aprobados,
+              eod.key AS estado_digital_key, eoo.key AS estado_offset_key
+       FROM orden_trabajo ot
+       LEFT JOIN estado_orden_digital eod ON ot.estado_orden_digital_id = eod.id
+       LEFT JOIN estado_orden_offset eoo ON ot.estado_orden_offset_id = eoo.id
+       WHERE ot.id = $1`,
+      [ordenId],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async ensurePendienteDigital(): Promise<number> {
+    const result = await this.client.query(`
+      WITH existente AS (SELECT id FROM estado_orden_digital WHERE key = 'pendiente' LIMIT 1),
+           insertado AS (
+             INSERT INTO estado_orden_digital (key, titulo, orden, color, activo)
+             SELECT 'pendiente','Pendiente',0,'#6b7280',TRUE
+             WHERE NOT EXISTS (SELECT 1 FROM existente) RETURNING id
+           )
+      SELECT id FROM insertado UNION ALL SELECT id FROM existente LIMIT 1`);
+    const estadoId = result.rows[0]?.id;
+    if (!estadoId) throw new Error('No se pudo inicializar el estado digital pendiente.');
+    await this.client.query('UPDATE estado_orden_digital SET activo = TRUE WHERE id = $1', [estadoId]);
+    return estadoId;
+  }
+
+  async ensureCancelado(tipo: 'digital' | 'offset'): Promise<number> {
+    const table = tipo === 'digital' ? 'estado_orden_digital' : 'estado_orden_offset';
+    const result = await this.client.query(`
+      WITH existente AS (SELECT id FROM ${table} WHERE key = 'cancelado' LIMIT 1),
+           insertado AS (
+             INSERT INTO ${table} (key, titulo, orden, color, activo)
+             SELECT 'cancelado','Cancelado',999,'#dc2626',TRUE
+             WHERE NOT EXISTS (SELECT 1 FROM existente) RETURNING id
+           )
+      SELECT id FROM insertado UNION ALL SELECT id FROM existente LIMIT 1`);
+    const estadoId = result.rows[0]?.id;
+    await this.client.query(`UPDATE ${table} SET activo = TRUE WHERE id = $1`, [estadoId]);
+    return estadoId;
+  }
+
+  async cancelarOrden(
+    id: number,
+    estadoCanceladoId: number,
+    tipo: 'digital' | 'offset',
+    motivo: string,
+    userId: number | null,
+  ): Promise<any | null> {
+    const estadoColumn =
+      tipo === 'digital' ? 'estado_orden_digital_id' : 'estado_orden_offset_id';
+    const result = await this.client.query(
+      `UPDATE orden_trabajo
+         SET ${estadoColumn} = $1, motivo_cancelacion = $2,
+             observacion_produccion = NULL,
+             updated_by = $3, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $4 RETURNING *`,
+      [estadoCanceladoId, motivo, userId, id],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async registrarHistorial(
+    tabla: 'digital' | 'offset',
+    ordenId: number,
+    estadoId: number,
+    userId: number | null,
+    nota: string | null,
+  ): Promise<void> {
+    const historyTable =
+      tabla === 'digital'
+        ? 'estado_orden_digital_historial'
+        : 'estado_orden_offset_historial';
+    await this.client.query(
+      `INSERT INTO ${historyTable} (orden_trabajo_id, estado_id, usuario_id, nota)
+       VALUES ($1,$2,$3,$4)`,
+      [ordenId, estadoId, userId, nota ?? null],
+    );
+
+    const stateTable =
+      tabla === 'digital' ? 'estado_orden_digital' : 'estado_orden_offset';
+    const stateResult = await this.client.query(
+      `SELECT key, titulo FROM ${stateTable} WHERE id = $1 LIMIT 1`,
+      [estadoId],
+    );
+    const state = stateResult.rows[0] ?? null;
+    const pedidoResult = await this.client.query(
+      'SELECT id FROM lista_pedidos WHERE orden_trabajo_id = $1 LIMIT 1',
+      [ordenId],
+    );
+    const pedidoId = pedidoResult.rows[0]?.id ?? null;
+    const descripcion = (nota && nota.trim()) || `Cambio de estado a ${state?.titulo ?? 'estado'}`;
+    const tipoEvento =
+      descripcion.toLowerCase().includes('artes') && descripcion.toLowerCase().includes('aprob')
+        ? 'artes_aprobados'
+        : descripcion.toLowerCase().includes('enviad') && descripcion.toLowerCase().includes('producci')
+          ? 'enviado_produccion'
+          : 'estado_cambiado';
+
+    await this.client.query(
+      `INSERT INTO pedido_orden_trazabilidad_eventos (
+         pedido_id, orden_trabajo_id, tipo_evento, evento, descripcion,
+         estado_key, estado_titulo, usuario_id, created_at, metadata, origen
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW(),$9,'system')`,
+      [
+        pedidoId,
+        ordenId,
+        tipoEvento,
+        state?.titulo ?? 'Estado actualizado',
+        descripcion,
+        state?.key ?? null,
+        state?.titulo ?? null,
+        userId,
+        {
+          estado_id: estadoId,
+          nota: nota ?? null,
+          tipo_orden: tabla,
+        },
+      ],
+    );
+  }
+
+  async updateEstadoOrden(
+    id: number,
+    estadoId: number,
+    isDigital: boolean,
+  ): Promise<any | null> {
+    const estadoColumn =
+      isDigital ? 'estado_orden_digital_id' : 'estado_orden_offset_id';
+    const result = await this.client.query(
+      `UPDATE orden_trabajo
+       SET ${estadoColumn} = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2 RETURNING *`,
+      [estadoId, id],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async updateResponsablesOffset(
+    id: number,
+    campos: { preprensa?: string; prensa?: string; terminados?: string },
+  ): Promise<void> {
+    const fields: string[] = [];
+    const values: any[] = [];
+    let parameterIndex = 1;
+    if (campos.preprensa !== undefined) {
+      fields.push(`preprensa = $${parameterIndex++}`);
+      values.push(campos.preprensa);
+    }
+    if (campos.prensa !== undefined) {
+      fields.push(`prensa = $${parameterIndex++}`);
+      values.push(campos.prensa);
+    }
+    if (campos.terminados !== undefined) {
+      fields.push(`terminados = $${parameterIndex++}`);
+      values.push(campos.terminados);
+    }
+    if (!fields.length) return;
+
+    values.push(id);
+    await this.client.query(
+      `UPDATE detalle_orden_trabajo_offset
+       SET ${fields.join(', ')}, updated_at=NOW()
+       WHERE orden_trabajo_id = $${parameterIndex}`,
+      values,
+    );
   }
 }

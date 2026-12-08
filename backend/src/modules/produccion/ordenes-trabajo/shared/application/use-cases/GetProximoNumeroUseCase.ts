@@ -1,4 +1,4 @@
-import { IOrdenQueryRepository } from '../../domain/repositories/IOrdenQueryRepository';
+import type { IOrdenQueryRepository } from '../../domain/repositories/IOrdenQueryRepository';
 import { NumeroOrden } from '../../domain/value-objects/NumeroOrden';
 
 export class GetProximoNumeroUseCase {

@@ -1,11 +1,11 @@
-import { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
-import { PgEstadoOrdenDigitalRepository } from '../../../digital/infrastructure/persistence/PgEstadoOrdenDigitalRepository';
-import { PgEstadoOrdenOffsetRepository } from '../../../offset/infrastructure/persistence/PgEstadoOrdenOffsetRepository';
+import type { IOrdenLegacyRepository } from '../../domain/repositories/IOrdenLegacyRepository';
+import type { IEstadoOrdenDigitalRepository } from '../../../digital/domain/repositories/IEstadoOrdenDigitalRepository';
+import type { IEstadoOrdenOffsetRepository } from '../../../offset/domain/repositories/IEstadoOrdenOffsetRepository';
 
 export interface EnviarProduccionDeps {
   ordenRepo: IOrdenLegacyRepository;
-  estadoDigitalRepo: PgEstadoOrdenDigitalRepository;
-  estadoOffsetRepo: PgEstadoOrdenOffsetRepository;
+  estadoDigitalRepo: IEstadoOrdenDigitalRepository;
+  estadoOffsetRepo: IEstadoOrdenOffsetRepository;
   /**
    * Garantiza que existe el estado 'pendiente' en estado_orden_digital y lo activa.
    * Devuelve su id.

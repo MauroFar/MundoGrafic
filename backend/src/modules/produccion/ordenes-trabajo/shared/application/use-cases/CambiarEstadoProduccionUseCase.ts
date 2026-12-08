@@ -1,9 +1,9 @@
-import { PgEstadoOrdenDigitalRepository } from '../../../digital/infrastructure/persistence/PgEstadoOrdenDigitalRepository';
-import { PgEstadoOrdenOffsetRepository } from '../../../offset/infrastructure/persistence/PgEstadoOrdenOffsetRepository';
+import type { IEstadoOrdenDigitalRepository } from '../../../digital/domain/repositories/IEstadoOrdenDigitalRepository';
+import type { IEstadoOrdenOffsetRepository } from '../../../offset/domain/repositories/IEstadoOrdenOffsetRepository';
 
 export interface CambiarEstadoDeps {
-  estadoDigitalRepo: PgEstadoOrdenDigitalRepository;
-  estadoOffsetRepo: PgEstadoOrdenOffsetRepository;
+  estadoDigitalRepo: IEstadoOrdenDigitalRepository;
+  estadoOffsetRepo: IEstadoOrdenOffsetRepository;
   /** Devuelve tipo_orden de la orden; null si no existe */
   getTipoOrden: (id: number) => Promise<string | null>;
   /** Actualiza estado_orden_digital_id o estado_orden_offset_id en orden_trabajo */

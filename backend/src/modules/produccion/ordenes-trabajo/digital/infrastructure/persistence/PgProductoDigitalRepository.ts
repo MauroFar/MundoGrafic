@@ -1,7 +1,8 @@
 import type { Database } from "../../../../../../db/database";
 import { ProductoOrdenDigitalData, CreateProductoDigitalInput } from '../../domain/entities/types';
+import type { IProductoDigitalRepository } from "../../domain/repositories/IProductoDigitalRepository";
 
-export class PgProductoDigitalRepository {
+export class PgProductoDigitalRepository implements IProductoDigitalRepository {
   constructor(private readonly client: Database) {}
 
   async create(input: CreateProductoDigitalInput): Promise<ProductoOrdenDigitalData> {
