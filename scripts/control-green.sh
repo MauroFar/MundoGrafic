@@ -114,23 +114,23 @@ function deploy_to_green() {
   sudo -u "$REAL_USER" git -C "$GREEN_DIR" fetch --all --prune
 
   # Detectar si package.json cambió antes de hacer el reset
-  FRONTEND_PKG_CHANGED=$(sudo -u "$REAL_USER" git -C "$GREEN_DIR" diff HEAD origin/main --name-only 2>/dev/null | grep -c "^package.json$" || true)
+  FRONTEND_PKG_CHANGED=$(sudo -u "$REAL_USER" git -C "$GREEN_DIR" diff HEAD origin/main --name-only 2>/dev/null | grep -Ec '^frontend/package(-lock)?\.json$' || true)
   BACKEND_PKG_CHANGED=$(sudo -u "$REAL_USER" git -C "$GREEN_DIR" diff HEAD origin/main --name-only 2>/dev/null | grep -c "^backend/package.json$" || true)
 
   sudo -u "$REAL_USER" git -C "$GREEN_DIR" reset --hard origin/main
 
   # Frontend: instalar deps solo si cambió package.json o no existe node_modules
-  if [ "$FRONTEND_PKG_CHANGED" -gt 0 ] || [ ! -d "$GREEN_DIR/node_modules" ]; then
-    info "Instalando dependencias del frontend (package.json modificado)…"
-    sudo -u "$REAL_USER" bash -c "cd '$GREEN_DIR' && npm ci --legacy-peer-deps"
+  if [ "$FRONTEND_PKG_CHANGED" -gt 0 ] || [ ! -d "$GREEN_DIR/frontend/node_modules" ]; then
+    info "Instalando dependencias del frontend (manifiesto modificado)…"
+    sudo -u "$REAL_USER" bash -c "cd '$GREEN_DIR/frontend' && npm ci --legacy-peer-deps"
   else
     info "Sin cambios en dependencias del frontend, omitiendo npm ci."
   fi
 
   info "Compilando frontend (apunta a backend green :$PORT_GREEN)…"
-  echo "VITE_API_URL=http://$(hostname -I | awk '{print $1}'):$PORT_GREEN" > "$GREEN_DIR/.env"
-  chown "$REAL_USER":"$REAL_USER" "$GREEN_DIR/.env"
-  sudo -u "$REAL_USER" bash -c "cd '$GREEN_DIR' && npm run build"
+  echo "VITE_API_URL=http://$(hostname -I | awk '{print $1}'):$PORT_GREEN" > "$GREEN_DIR/frontend/.env"
+  chown "$REAL_USER":"$REAL_USER" "$GREEN_DIR/frontend/.env"
+  sudo -u "$REAL_USER" bash -c "cd '$GREEN_DIR/frontend' && npm run build"
 
   # Backend: instalar deps solo si cambió package.json o no existe node_modules
   if [ "$BACKEND_PKG_CHANGED" -gt 0 ] || [ ! -d "$GREEN_DIR/backend/node_modules" ]; then
@@ -336,6 +336,10 @@ function setup_green_initial() {
     info "$GREEN_DIR/backend/.env ya existe, no se sobreescribe."
   fi
 
+  info "Configurando URL de API del frontend green…"
+  echo "VITE_API_URL=http://$(hostname -I | awk '{print $1}'):$PORT_GREEN" > "$GREEN_DIR/frontend/.env"
+  chown "$REAL_USER":"$REAL_USER" "$GREEN_DIR/frontend/.env"
+
   # 3. Instalar servicio systemd
   SERVICE_FILE="/etc/systemd/system/mundografic@.service"
   TEMPLATE_FILE="$GREEN_DIR/backend/deploy/mundografic@.service"
@@ -360,7 +364,7 @@ function setup_green_initial() {
   read -rp "¿Instalar dependencias y compilar el código de green ahora? (s/N): " do_build
   if [[ "$do_build" =~ ^[sS]$ ]]; then
     info "Instalando dependencias frontend…"
-    cd "$GREEN_DIR" && npm ci --legacy-peer-deps
+    cd "$GREEN_DIR/frontend" && npm ci --legacy-peer-deps
     info "Compilando frontend…"
     npm run build
     info "Instalando dependencias backend…"

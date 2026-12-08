@@ -189,10 +189,11 @@ info "BD staging lista: $STAGING_DB"
 step "PASO 6/8 — Compilando backend y frontend green…"
 
 # Frontend: apuntar al backend green
-echo "VITE_API_URL=http://$(hostname -I | awk '{print $1}'):$GREEN_PORT" > "$GREEN_DIR/.env"
-sudo -u "$OWNER" bash -c "cd '$GREEN_DIR' && npm ci --legacy-peer-deps"
-sudo -u "$OWNER" bash -c "cd '$GREEN_DIR' && npm run build"
-info "Frontend green compilado en $GREEN_DIR/dist/"
+echo "VITE_API_URL=http://$(hostname -I | awk '{print $1}'):$GREEN_PORT" > "$GREEN_DIR/frontend/.env"
+chown "$OWNER":"$OWNER" "$GREEN_DIR/frontend/.env"
+sudo -u "$OWNER" bash -c "cd '$GREEN_DIR/frontend' && npm ci --legacy-peer-deps"
+sudo -u "$OWNER" bash -c "cd '$GREEN_DIR/frontend' && npm run build"
+info "Frontend green compilado en $GREEN_DIR/frontend/dist/"
 
 # Backend
 sudo -u "$OWNER" bash -c "cd '$GREEN_DIR/backend' && npm ci --legacy-peer-deps"
@@ -206,7 +207,7 @@ server {
     listen 8080;
     server_name _;
 
-    root $GREEN_DIR/dist;
+    root $GREEN_DIR/frontend/dist;
     index index.html;
 
     location / {

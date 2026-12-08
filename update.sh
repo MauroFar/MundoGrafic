@@ -52,19 +52,23 @@ run_update() {
     echo "📥 Obteniendo cambios de Git..."
     git pull origin main
 
-    if git diff --name-only HEAD~1 HEAD | grep -q "package.json"; then
+    if git diff --name-only HEAD~1 HEAD | grep -Eq '^frontend/package(-lock)?\.json$' || [ ! -d "frontend/node_modules" ]; then
         echo "📦 Instalando nuevas dependencias..."
-        npm install
+        (cd frontend && npm ci --legacy-peer-deps)
     else
         echo "ℹ️  No hay cambios en dependencias"
     fi
 
+    if [ ! -f "frontend/.env" ] && [ -f ".env" ] && grep -q '^VITE_API_URL=' .env; then
+        grep -m1 '^VITE_API_URL=' .env > frontend/.env
+    fi
+
     echo "🔨 Recompilando frontend..."
-    npm run build
+    npm --prefix frontend run build
 
     echo "📁 Desplegando archivos..."
     sudo mkdir -p /var/www/mundografic
-    sudo rsync -a --delete dist/ /var/www/mundografic/
+    sudo rsync -a --delete frontend/dist/ /var/www/mundografic/
 
     echo "🌐 Actualizando configuración de Nginx..."
     sudo cp backend/deploy/nginx_mundografic_site.conf /etc/nginx/sites-available/mundografic

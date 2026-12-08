@@ -7,7 +7,7 @@
 | **Blue**  | `mundografic-backend`    | `3002` | `sistema_mg`        | Producción     |
 | **Green** | `mundografic@green`      | `4001` | `sistema_mg_staging`| Staging/Pruebas|
 
-El frontend de producción está en `/var/www/mundografic` (compilado con `npm run build`).  
+El frontend vive en `frontend/`; su build se genera en `frontend/dist/` y se publica en `/var/www/mundografic`.
 Nginx sirve el frontend y hace proxy de `/api/` al upstream activo (`blue` o `green`).
 
 ---
@@ -116,7 +116,7 @@ sudo bash scripts/db-staging-setup.sh
 |--------|--------|
 | 1 | Iniciar servicio green |
 | 2 | Detener servicio green |
-| 3 | Deploy a green: `git pull` → `npm ci` → `build` → `restart` |
+| 3 | Deploy a green: `git pull` → instalar frontend y backend → compilar ambos → restart |
 | 4 | **Promover**: nginx apunta a green (`:4001`) — green pasa a producción |
 | 5 | **Rollback**: nginx vuelve a blue (`:3002`) |
 | 6 | Copiar BD producción → staging (sobreescribe `sistema_mg_staging`) |
@@ -128,4 +128,5 @@ sudo bash scripts/db-staging-setup.sh
 ## Notas
 - El archivo `/etc/nginx/conf.d/mundografic_upstream.conf` es **generado automáticamente** por el script. No lo edites a mano.
 - El `.env` de green vive en `/opt/mundografic/green/backend/.env`. Nunca contiene credenciales de producción en la BD (apunta a `sistema_mg_staging`).
+- La configuración pública del frontend vive en `frontend/.env` (por ejemplo, `VITE_API_URL`); no pongas allí credenciales del backend.
 - Para averiguar el nombre actual del servicio de producción: `sudo systemctl list-units | grep mundografic`
