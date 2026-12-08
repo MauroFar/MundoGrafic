@@ -17,6 +17,9 @@ dist-ssr/
 
 # Environment files
 **/.env*
+!**/.env.example
+!**/.env.template
+!**/.env.sample
 
 
 # Editor directories and files
