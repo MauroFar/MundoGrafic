@@ -58,6 +58,7 @@ const Sidebar = () => {
       { path: "/cotizaciones", label: "Cotizaciones" },
       { path: "/ordendeTrabajo/ver", label: "Orden de Trabajo" },
       { path: "/produccion/kanban", label: "Vista Kanban" },
+      { path: "/produccion/plegadoras", label: "Reportes Plegadoras" },
       { path: "/productosTerminados", label: "Productos Liberados" },
       { path: "/productosEntregados", label: "Productos Entregados" },
       { path: "/produccion/control-calidad", label: "Control de Calidad" },

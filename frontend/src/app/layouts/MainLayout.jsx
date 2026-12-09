@@ -25,6 +25,7 @@ const MainLayout = () => {
     if (saved === null) return true;
     return saved === 'true';
   });
+  
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_VISIBILITY_KEY, String(menuVisible));

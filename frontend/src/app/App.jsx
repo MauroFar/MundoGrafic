@@ -41,6 +41,7 @@ import ClientesVer from "../features/comercial/clientes/pages/ClientesVer";
 import ClientesCrear from "../features/comercial/clientes/pages/ClientesCrear";
 import CotizacionItems from "../features/comercial/cotizaciones/pages/CotizacionItems";
 import RegistroOperario from "../features/produccion/registros-operario/pages/RegistroOperario";
+import PlegadorasApp from "../features/produccion/plegadoras/PlegadorasApp";
 
 function App() {
   // Inicializar el tema desde localStorage
@@ -146,6 +147,11 @@ function App() {
             <Route path="/registros/operario" element={
               <PrivateRoute allowedRoles={['admin', 'ejecutivo', 'impresion']}>
                 <RegistroOperario />
+              </PrivateRoute>
+            } />
+            <Route path="/produccion/plegadoras" element={
+              <PrivateRoute allowedRoles={['admin', 'ejecutivo', 'impresion', 'operador']}>
+                <PlegadorasApp />
               </PrivateRoute>
             } />
             <Route path="/productosTerminados" element={
