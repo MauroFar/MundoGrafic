@@ -81,7 +81,7 @@ function CatalogoProcesos() {
     setEditandoId(null);
     setProcesoEditado({});
     // Aquí iría la llamada a la API: PUT /api/procesos-catalogo/:id
-    console.log('✅ Proceso actualizado:', procesoEditado);
+    
   };
 
   const toggleActivo = (id) => {
@@ -120,7 +120,7 @@ function CatalogoProcesos() {
     });
     setMostrarFormulario(false);
     // Aquí iría la llamada a la API: POST /api/procesos-catalogo
-    console.log('✅ Proceso creado:', procesoConId);
+    
   };
 
   // Estadísticas

@@ -444,17 +444,17 @@ function CotizacionesCrear() {
     const nombreUsuario = localStorage.getItem('nombre');
     const apellidoUsuario = localStorage.getItem('apellido') || '';
     const nombreCompletoUsuario = localStorage.getItem('nombre_completo') || [nombreUsuario, apellidoUsuario].filter(Boolean).join(' ').trim();
-    console.log('🔍 Rol del usuario:', rolUsuario);
+    
     const esVendedorActual = currentUserHasRole('vendedor');
     setEsVendedor(esVendedorActual);
     
     // Si es vendedor, pre-llenar su nombre. Si no, dejar en blanco
     if (esVendedorActual && nombreCompletoUsuario && !id) {
       setNombreEjecutivo(nombreCompletoUsuario);
-      console.log('✅ Usuario es vendedor, pre-llenando nombre:', nombreCompletoUsuario);
+      
     } else if (!id) {
       setNombreEjecutivo('');
-      console.log('ℹ️ Usuario NO es vendedor, campo en blanco');
+      
     }
 
     if (nombreCompletoUsuario && !id) {
@@ -473,7 +473,7 @@ function CotizacionesCrear() {
       .then(res => res.json())
       .then(data => {
         const listaVendedores = Array.isArray(data) ? data : [];
-        console.log('👥 Vendedores cargados:', listaVendedores);
+        
         setVendedores(listaVendedores);
 
         if (!id && esVendedorActual) {
@@ -486,7 +486,7 @@ function CotizacionesCrear() {
           }
         }
       })
-      .catch(err => console.error('❌ Error cargando vendedores:', err));
+      .catch(err => console.error("❌ Error cargando vendedores:"));
   }, []);
 
   useEffect(() => {
@@ -548,10 +548,10 @@ function CotizacionesCrear() {
     fetch(`${apiUrl}/api/rucs`)
       .then((response) => response.json())
       .then((data) => {
-        console.log("Datos recibidos del backend:", data);
+        
         setRucs(data);
       })
-      .catch((error) => console.error("Error al obtener los RUCs:", error));
+      .catch((error) => console.error("Error al obtener los RUCs:"));
   }, []);
 
   // Obtener el número de cotización actual desde la BBDD cuando se crea una nueva
@@ -560,28 +560,28 @@ function CotizacionesCrear() {
       if (id) return; // En edición ya viene el número desde la carga
       try {
         const token = localStorage.getItem("token");
-        console.log("🔍 Obteniendo último número de cotización...");
+        
         const resp = await fetch(`${apiUrl}/api/cotizaciones/ultima`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
-        console.log("📡 Respuesta del servidor:", resp.status, resp.statusText);
+        
         if (!resp.ok) {
-          console.warn("❌ Error al obtener último número de cotización:", resp.status);
+          console.warn("❌ Error al obtener último número de cotización:");
           return;
         }
         const data = await resp.json();
-        console.log("📊 Datos recibidos:", data);
+        
         if (data?.codigo_cotizacion) {
-          console.log("✅ Estableciendo código de cotización:", data.codigo_cotizacion);
+          
           setNumeroCotizacion(data.codigo_cotizacion);
         } else {
-          console.log("ℹ️ No hay número de cotización previo, usando 00001");
+          
           setNumeroCotizacion("00001");
         }
       } catch (e) {
-        console.error("❌ Error al obtener el número de cotización actual:", e);
+        console.error("❌ Error al obtener el número de cotización actual:");
         setNumeroCotizacion("00001"); // Fallback
       }
     };
@@ -602,7 +602,7 @@ function CotizacionesCrear() {
         },
       });
       const cotizacionData = await cotizacionResponse.json();
-      console.log("Datos recibidos de la cotización:", cotizacionData);
+      
 
       // Cargar detalles de la cotización
       const detallesResponse = await fetch(`${apiUrl}/api/cotizacionesDetalles/${id}`, {
@@ -611,7 +611,7 @@ function CotizacionesCrear() {
         },
       });
       const detallesData = await detallesResponse.json();
-      console.log("Detalles de la cotización:", detallesData);
+      
 
       // Actualizar el estado con los datos completos
       setEstadoCotizacionOriginal(cotizacionData.estado || null);
@@ -639,7 +639,7 @@ function CotizacionesCrear() {
           ruc: cotizacionData.ruc,
           descripcion: cotizacionData.ruc_descripcion || ""
         };
-        console.log("Estableciendo RUC:", rucData);
+        
         setSelectedRuc(rucData);
       }
 
@@ -704,7 +704,7 @@ function CotizacionesCrear() {
               }))
             : [];
 
-          console.log('Imágenes cargadas para detalle:', detalle.detalle, imagenes);
+          
 
           return {
             cantidad,
@@ -727,7 +727,7 @@ function CotizacionesCrear() {
           };
         });
 
-        console.log("Filas actualizadas:", filasActualizadas);
+        
         setFilas(filasActualizadas);
 
         // Calcular totales basados en los detalles
@@ -753,7 +753,7 @@ function CotizacionesCrear() {
         setFilas([]);
       }
     } catch (error) {
-      console.error("Error al cargar la cotización:", error);
+      console.error("Error al cargar la cotización:");
       alert("Error al cargar la cotización: " + error.message);
     }
   };
@@ -785,12 +785,12 @@ function CotizacionesCrear() {
 
   const buscarClientes = async (nombre) => {
     try {
-      console.log('🔍 Buscando clientes con:', nombre);
+      
       let url = `${apiUrl}/api/clientes/buscar?q=${encodeURIComponent(nombre)}`;
       if (selectedRuc.id) {
         url += `&ruc_id=${selectedRuc.id}`;
       }
-      console.log('📡 URL de búsqueda:', url);
+      
       
       const token = localStorage.getItem("token");
       const response = await fetch(url, {
@@ -800,16 +800,16 @@ function CotizacionesCrear() {
       });
       
       if (!response.ok) {
-        console.log('❌ Error en respuesta:', response.status);
+        
         setSugerencias([]);
         return;
       }
       const data = await response.json();
-      console.log('✅ Datos recibidos:', data);
-      console.log('📊 Cantidad de sugerencias:', data.length);
+      
+      
       setSugerencias(Array.isArray(data) ? data : []);
     } catch (error) {
-      console.error('❌ Error al buscar clientes:', error);
+      console.error("❌ Error al buscar clientes:");
       setSugerencias([]);
     }
   };
@@ -832,7 +832,7 @@ function CotizacionesCrear() {
     setLoadingClientes(true);
     try {
       const token = localStorage.getItem("token");
-      console.log('🔍 Cargando todos los clientes...');
+      
       
       const res = await fetch(`${apiUrl}/api/clientes`, {
         headers: {
@@ -845,8 +845,8 @@ function CotizacionesCrear() {
       }
       
       const data = await res.json();
-      console.log('✅ Clientes cargados:', data.length);
-      console.log('📋 Muestra de datos:', data[0]);
+      
+      
       
       // Normalizar los datos para que tengan los campos esperados
       const clientesNormalizados = data.map(cliente => ({
@@ -859,7 +859,7 @@ function CotizacionesCrear() {
       
       setClientesSugeridos(clientesNormalizados);
     } catch (e) {
-      console.error('❌ Error al cargar clientes:', e);
+      console.error("❌ Error al cargar clientes:");
       setClientesSugeridos([]);
       alert('Error al cargar la lista de clientes');
     } finally {
@@ -868,12 +868,12 @@ function CotizacionesCrear() {
   };
 
   useEffect(() => {
-    console.log("RUCs cargados:", rucs);
+    
   }, [rucs]);
 
   const handleRucChange = (event) => {
     const rucSeleccionado = event.target.value;
-    console.log("RUC seleccionado:", rucSeleccionado);
+    
     
     const rucObj = rucs.find((r) => r.ruc === rucSeleccionado);
     if (rucObj) {
@@ -882,7 +882,7 @@ function CotizacionesCrear() {
         ruc: rucObj.ruc,
         descripcion: rucObj.descripcion 
       };
-      console.log("Estableciendo nuevo RUC:", newRuc);
+      
       setSelectedRuc(newRuc);
     } else {
       console.warn("No se encontró el RUC seleccionado en la lista de RUCs");
@@ -915,7 +915,7 @@ function CotizacionesCrear() {
 
   const handleGuardarTodo = async (tipoSeleccionado = tipoCotizacion) => {
     if (isSaving) {
-      console.log("Ya se está guardando, ignorando clic adicional");
+      
       return; // Prevenir doble guardado
     }
 
@@ -926,7 +926,7 @@ function CotizacionesCrear() {
 
     const tipoFinal = normalizarTipoCotizacion(tipoSeleccionado) || obtenerTipoCotizacionVigente();
 
-    console.log("Iniciando guardado de cotización...");
+    
     try {
       // Validaciones iniciales
       if (!selectedRuc || !selectedRuc.id) {
@@ -987,7 +987,7 @@ function CotizacionesCrear() {
           return;
         }
       } catch (error) {
-        console.log('No se pudo buscar cliente en BD, continuando con creación:', error);
+        
       }
       
       // Cliente no encontrado - Mostrar modal de confirmación primero
@@ -1006,7 +1006,7 @@ function CotizacionesCrear() {
       });
       return; // Detener flujo hasta que se confirme
     } catch (error) {
-      console.error("Error al procesar la cotización:", error);
+      console.error("Error al procesar la cotización:");
       alert("Error al procesar la cotización: " + error.message);
     } finally {
       setIsSaving(false);
@@ -1122,7 +1122,7 @@ function CotizacionesCrear() {
           throw new Error(errorData.error || "Error al actualizar los detalles de la cotización");
         }
 
-        console.log("🎉 Cotización actualizada exitosamente. Número:", numeroCotizacionGuardada);
+        
         setShowSuccessModal(true);
         setSuccessMessage('¡Cotización actualizada exitosamente!');
         setNumeroCotizacionGuardada(numeroCotizacionGuardada);
@@ -1136,7 +1136,7 @@ function CotizacionesCrear() {
         }));
       } else {
         // Crear nueva cotización
-        console.log("Creando nueva cotización con datos:", cotizacionData);
+        
         const createResponse = await fetch(`${apiUrl}/api/cotizaciones`, {
           method: "POST",
           headers: {
@@ -1171,7 +1171,7 @@ function CotizacionesCrear() {
           }
         }
 
-        console.log("🎉 Cotización creada exitosamente. Número asignado:", numeroCotizacionGuardada);
+        
         setShowSuccessModal(true);
         setSuccessMessage('¡Cotización creada exitosamente!');
         setNumeroCotizacionGuardada(numeroCotizacionGuardada);
@@ -1185,7 +1185,7 @@ function CotizacionesCrear() {
         }));
       }
     } catch (error) {
-      console.error("Error al procesar la cotización:", error);
+      console.error("Error al procesar la cotización:");
       alert("Error al procesar la cotización: " + error.message);
     } finally {
       setIsSaving(false);
@@ -1195,11 +1195,11 @@ function CotizacionesCrear() {
   // Nueva función para guardar como nueva cotización
   const handleGuardarComoNueva = async (tipoSeleccionado = tipoCotizacion) => {
     if (isSaving) {
-      console.log("Ya se está guardando, ignorando clic adicional");
+      
       return; // Prevenir doble guardado
     }
     const tipoFinal = normalizarTipoCotizacion(tipoSeleccionado) || obtenerTipoCotizacionVigente();
-    console.log("Iniciando guardado como nueva cotización...");
+    
     try {
       // Validaciones iniciales
       if (!selectedRuc || !selectedRuc.id) {
@@ -1261,7 +1261,7 @@ function CotizacionesCrear() {
           return;
         }
       } catch (error) {
-        console.log('No se pudo buscar cliente en BD, continuando con creación:', error);
+        
       }
       
       // Cliente no encontrado - Mostrar modal de confirmación primero
@@ -1280,7 +1280,7 @@ function CotizacionesCrear() {
       });
       return; // Detener flujo hasta que se confirme
     } catch (error) {
-      console.error("Error al guardar la nueva cotización:", error);
+      console.error("Error al guardar la nueva cotización:");
       alert("Error al guardar la nueva cotización: " + error.message);
     }
   };
@@ -1458,7 +1458,7 @@ function CotizacionesCrear() {
           fileInput.value = '';
         }
       } catch (error) {
-        console.error('Error al subir la imagen:', error);
+        console.error("Error al subir la imagen:");
         alert('Error al subir la imagen: ' + error.message);
       } finally {
         // Ocultar loading
@@ -1492,7 +1492,7 @@ function CotizacionesCrear() {
     try {
       await handleImagenChange(index, file);
     } catch (error) {
-      console.error('Error al procesar la imagen:', error);
+      console.error("Error al procesar la imagen:");
       alert('Error al procesar la imagen: ' + error.message);
     }
   };
@@ -1581,11 +1581,11 @@ function CotizacionesCrear() {
 
           // No lanzamos error si la respuesta no es ok, solo lo registramos
           if (!response.ok) {
-            console.warn('No se pudo eliminar la imagen del servidor, pero se procederá con la eliminación local');
+            console.warn("No se pudo eliminar la imagen del servidor, pero se procederá con la eliminación local");
           }
         } catch (serverError) {
           // Solo registramos el error pero continuamos con la eliminación local
-          console.warn('Error al intentar eliminar la imagen del servidor:', serverError);
+          console.warn("Error al intentar eliminar la imagen del servidor:");
         }
       }
 
@@ -1599,9 +1599,9 @@ function CotizacionesCrear() {
       setFilas(nuevasFilas);
 
       // Mostrar mensaje de éxito
-      console.log('Imagen eliminada correctamente');
+      
     } catch (error) {
-      console.error('Error al eliminar la imagen:', error);
+      console.error("Error al eliminar la imagen:");
       alert('Error al eliminar la imagen: ' + error.message);
     }
   };
@@ -1866,7 +1866,7 @@ function CotizacionesCrear() {
       setPreviewUrl(blobUrl);
       setShowPreview(true);
     } catch (error) {
-      console.error('Error:', error);
+      console.error("Error:");
       alert('Error al generar la vista previa: ' + error.message);
     } finally {
       setPreviewLoading(false);
@@ -2010,7 +2010,7 @@ function CotizacionesCrear() {
         celuar: usarCeluar && celuar ? celuar : null
       };
 
-      console.log("Guardando cotización como nueva con datos:", cotizacionData);
+      
       const responseCotizacion = await fetch(`${apiUrl}/api/cotizaciones`, {
         method: "POST",
         headers: {
@@ -2029,7 +2029,7 @@ function CotizacionesCrear() {
       // 4. Guardar los detalles de la nueva cotización
       for (let i = 0; i < filasData.length; i++) {
         const fila = filasData[i];
-        console.log(`Guardando detalle ${i + 1}/${filasData.length}:`, fila);
+        
         
         const detalleData = {
           cotizacion_id: nuevaCotizacion.id,
@@ -2057,12 +2057,12 @@ function CotizacionesCrear() {
 
         if (!responseDetalle.ok) {
           const errorData = await responseDetalle.json().catch(() => ({}));
-          console.error(`Error en detalle ${i + 1}:`, errorData);
+          console.error("Error en detalle :");
           throw new Error(`Error al guardar detalle ${i + 1}: ${errorData.error || 'Error desconocido'}`);
         }
       }
 
-      console.log("🎉 Nueva cotización guardada exitosamente. Código asignado:", nuevaCotizacion.codigo_cotizacion);
+      
       setShowSuccessModal(true);
       setSuccessMessage('¡Nueva cotización guardada exitosamente!');
       setNumeroCotizacionGuardada(nuevaCotizacion.codigo_cotizacion || '');
@@ -2078,7 +2078,7 @@ function CotizacionesCrear() {
         }
       }));
     } catch (error) {
-      console.error("Error al guardar la nueva cotización:", error);
+      console.error("Error al guardar la nueva cotización:");
       alert("Error al guardar la nueva cotización: " + error.message);
     }
   };
@@ -2127,7 +2127,7 @@ function CotizacionesCrear() {
         }
         
         const clienteCreado = await crearClienteResponse.json();
-        console.log('✅ Cliente creado:', clienteCreado);
+        
         
         // Actualizar cliente mostrado usando empresa si existe, o nombre como fallback.
         setNombreCliente(nuevoClienteDatos.empresa || nuevoClienteDatos.nombre);
@@ -2140,7 +2140,7 @@ function CotizacionesCrear() {
           await onNuevoClienteConfirm(clienteCreado.cliente.id);
         }
       } catch (error) {
-        console.error('Error al crear cliente:', error);
+        console.error("Error al crear cliente:");
         alert('Error al guardar el cliente: ' + error.message);
       }
     }
@@ -3570,7 +3570,7 @@ function CotizacionesCrear() {
                       }
                       
                       const clienteCreado = await crearClienteResponse.json();
-                      console.log('✅ Cliente creado:', clienteCreado);
+                      
                       
                       // Actualizar cliente mostrado usando empresa si existe, o nombre como fallback.
                       setNombreCliente(nuevoClienteDatos.empresa || nuevoClienteDatos.nombre);
@@ -3583,7 +3583,7 @@ function CotizacionesCrear() {
                         await onNuevoClienteConfirm(clienteCreado.cliente.id);
                       }
                     } catch (error) {
-                      console.error('Error al crear cliente:', error);
+                      console.error("Error al crear cliente:");
                       alert('Error al guardar el cliente: ' + error.message);
                     }
                   }}

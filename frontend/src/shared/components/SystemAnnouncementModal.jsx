@@ -203,7 +203,7 @@ const SystemAnnouncementModal = () => {
       setAnnouncement(data?.announcement || null);
       setComment('');
     } catch (error) {
-      console.error('Error al votar en la sesión de actualización:', error);
+      console.error("Error al votar en la sesión de actualización:");
     } finally {
       setIsSubmitting(false);
     }

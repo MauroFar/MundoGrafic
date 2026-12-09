@@ -77,7 +77,7 @@ const ProductosEntregados = () => {
       localStorage.setItem(QA_STORAGE_KEY, JSON.stringify(gates));
       setQaGates(gates);
     } catch (err) {
-      console.error('No se pudieron cargar estados de QA', err);
+      console.error("No se pudieron cargar estados de QA");
       try {
         const raw = localStorage.getItem(QA_STORAGE_KEY);
         setQaGates(raw ? JSON.parse(raw) : {});
@@ -100,7 +100,7 @@ const ProductosEntregados = () => {
       // prefer numeric DB id if backend provided it
       setOffsetEntregadoId(ent?.db_id ?? ent?.id ?? null);
     } catch (err) {
-      console.error('No se pudo cargar workflow offset', err);
+      console.error("No se pudo cargar workflow offset");
       setOffsetEntregadoId(null);
     }
   };
@@ -136,7 +136,7 @@ const ProductosEntregados = () => {
       });
       setOrdenes(filtrados);
     } catch (err) {
-      console.error(err);
+      console.error("Error en el frontend");
       toast.error(err.message || 'Error al cargar los productos entregados');
     } finally {
       setLoading(false);

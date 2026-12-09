@@ -62,7 +62,7 @@ function SelectorPrensa({ value, onChange, className = '', label = 'Seleccionar 
         setPrensas(data);
       }
     } catch (error) {
-      console.error('Error al cargar prensas:', error);
+      console.error("Error al cargar prensas:");
     } finally {
       setLoading(false);
     }
@@ -107,7 +107,7 @@ function SelectorPrensa({ value, onChange, className = '', label = 'Seleccionar 
         alert(`Error: ${error.error || 'No se pudo agregar la prensa'}`);
       }
     } catch (error) {
-      console.error('Error al agregar prensa:', error);
+      console.error("Error al agregar prensa:");
       alert('Error al agregar la prensa');
     } finally {
       setGuardando(false);

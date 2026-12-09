@@ -20,7 +20,7 @@ function GestionAreas() {
       const data = await areasService.obtenerTodasLasAreas();
       setAreas(data);
     } catch (error) {
-      console.error('Error cargando áreas:', error);
+      console.error("Error cargando áreas:");
       setError('Error al cargar áreas');
     } finally {
       setLoading(false);
@@ -67,7 +67,7 @@ function GestionAreas() {
       await cargarAreas();
       cancelar();
     } catch (error) {
-      console.error('Error guardando área:', error);
+      console.error("Error guardando área:");
       setError(error.response?.data?.error || 'Error al guardar el área');
     }
   };
@@ -82,7 +82,7 @@ function GestionAreas() {
       );
       await cargarAreas();
     } catch (error) {
-      console.error('Error actualizando estado:', error);
+      console.error("Error actualizando estado:");
       setError(error.response?.data?.error || 'Error al actualizar estado');
     }
   };
@@ -96,7 +96,7 @@ function GestionAreas() {
       await areasService.eliminarArea(id);
       await cargarAreas();
     } catch (error) {
-      console.error('Error eliminando área:', error);
+      console.error("Error eliminando área:");
       setError(error.response?.data?.error || 'Error al eliminar el área');
     }
   };

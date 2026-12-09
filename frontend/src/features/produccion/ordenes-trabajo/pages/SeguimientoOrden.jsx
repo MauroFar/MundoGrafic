@@ -477,7 +477,7 @@ export default function SeguimientoOrden() {
       setPreviewUrl(dataUri || '');
       setShowPreview(true);
     } catch (e) {
-      console.error('Error generando vista previa PDF de trazabilidad:', e);
+      console.error("Error generando vista previa PDF de trazabilidad:");
       alert('No se pudo generar la vista previa del PDF.');
     } finally {
       setPreviewLoading(false);

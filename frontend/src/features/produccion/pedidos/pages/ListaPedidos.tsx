@@ -303,7 +303,7 @@ const ListaPedidos: React.FC = () => {
 
       setFilas((prev) => prev.map((f) => f.id === id ? { ...f, no_oc: noOc } : f));
     } catch (err: any) {
-      console.error("Error sincronizando No.OC con la OT:", err);
+      console.error("Error sincronizando No.OC con la OT:");
       setModalError(err?.message || "Se guardó el pedido, pero no se pudo sincronizar la orden de compra en la OT.");
     }
   };
@@ -452,7 +452,7 @@ const ListaPedidos: React.FC = () => {
       if (!res.ok) throw new Error(data?.error || "No se pudo cargar clientes");
       return Array.isArray(data) ? data.map(normalizarCliente) : [];
     } catch (err) {
-      console.error("Error cargando clientes:", err);
+      console.error("Error cargando clientes:");
       return [];
     }
   };
@@ -471,7 +471,7 @@ const ListaPedidos: React.FC = () => {
       if (!res.ok) throw new Error(data?.error || "No se pudo buscar clientes");
       return Array.isArray(data) ? data.map(normalizarCliente) : [];
     } catch (err) {
-      console.error("Error buscando clientes:", err);
+      console.error("Error buscando clientes:");
       return [];
     }
   };
@@ -673,7 +673,7 @@ const ListaPedidos: React.FC = () => {
         });
         if (!resOt.ok) {
           const errorData = await resOt.json().catch(() => ({}));
-          console.warn("No se pudo sincronizar No.OC con la OT vinculada:", errorData?.error || "Error al actualizar OT");
+          console.warn("No se pudo sincronizar No.OC con la OT vinculada:");
         }
       }
       setGuardados((prev) => ({ ...prev, [fila.id]: true }));
@@ -1008,7 +1008,7 @@ const ListaPedidos: React.FC = () => {
       pdf.save(`lista-pedidos-${tipoPedido}-${new Date().toISOString().slice(0, 10)}.pdf`);
       setModalExito("PDF generado y descargado correctamente.");
     } catch (error: any) {
-      console.error("Error al generar el PDF:", error);
+      console.error("Error al generar el PDF:");
       setModalError(error?.message || "No se pudo generar el PDF.");
     }
   };

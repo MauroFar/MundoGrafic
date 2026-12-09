@@ -136,7 +136,7 @@ const ModalRegistroEjecucion = ({ orden, etapa, onConfirmar, onCancelar, fechaIn
       const data = await res.json();
       onConfirmar(data.ejecucion, form.cantidad_entregada || null);
     } catch (e) {
-      console.error('Error guardando registro de ejecución:', e);
+      console.error("Error guardando registro de ejecución:");
       alert(`No se pudo guardar el registro: ${e.message}`);
     }
   };

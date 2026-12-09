@@ -101,7 +101,7 @@ const FirmaModalOptimized = ({ isOpen, onClose, onSave, usuario }) => {
         alert(`✅ Imagen ${imageIndex + 1} subida y optimizada correctamente`);
       }
     } catch (error) {
-      console.error('Error al subir imagen:', error);
+      console.error("Error al subir imagen:");
       alert(`❌ Error al subir imagen: ${error.message}`);
     }
   };
@@ -122,7 +122,7 @@ const FirmaModalOptimized = ({ isOpen, onClose, onSave, usuario }) => {
       alert('✅ Firma guardada correctamente');
       onClose();
     } catch (error) {
-      console.error('Error al guardar firma:', error);
+      console.error("Error al guardar firma:");
       alert(`❌ Error al guardar la firma: ${error.message || 'Error desconocido'}`);
     } finally {
       setIsLoading(false);

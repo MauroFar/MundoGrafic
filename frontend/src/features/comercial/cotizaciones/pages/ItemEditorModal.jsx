@@ -97,16 +97,7 @@ function ItemEditorModal({ item, onClose, onSave }) {
     setDisplayPrecioUnitario(precioFinal);
     setDisplayTotalFinal(total);
 
-    console.log('💰 RECALCULADO:', {
-      procesosCount: procesosSeleccionados.length,
-      cantidad: cantidad,
-      costoTotal: costoTotal.toFixed(2),
-      costoUnitario: costoUnit.toFixed(2),
-      margenUtilidad: margenUtilidad,
-      margen: margen.toFixed(2),
-      precioUnitario: precioFinal.toFixed(2),
-      totalFinal: total.toFixed(2)
-    });
+    
   };
 
   // Recalcular automáticamente cuando cambie cualquier cosa

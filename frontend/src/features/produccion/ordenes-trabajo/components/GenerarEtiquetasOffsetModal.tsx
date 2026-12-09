@@ -321,7 +321,7 @@ const GenerarEtiquetasOffsetModal: React.FC<GenerarEtiquetasModalProps> = ({ ord
       const blobUrl = URL.createObjectURL(blob);
       setPreviewUrl(blobUrl);
     } catch (error) {
-      console.error('Error al generar la vista previa de la etiqueta:', error);
+      console.error("Error al generar la vista previa de la etiqueta:");
     } finally {
       setPreviewLoading(false);
     }

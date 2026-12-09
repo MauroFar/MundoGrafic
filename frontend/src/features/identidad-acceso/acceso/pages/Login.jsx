@@ -17,7 +17,7 @@ function Login() {
       // Todos los usuarios van al menú principal
       navigate("/welcome");
     } catch (err) {
-      console.error("Error de autenticacion:", err);
+      console.error("Error de autenticacion:");
       const message = err instanceof Error ? err.message : "Error de conexion con el servidor";
       alert(message);
     }

@@ -94,7 +94,7 @@ const ParametrosCostos = () => {
         setMargenes(configData?.margenes || []);
         setPlazos(configData?.plazos || []);
       } catch (error) {
-        console.error('Error cargando parámetros digitales:', error);
+        console.error("Error cargando parámetros digitales:");
       }
     };
 
@@ -163,7 +163,7 @@ const ParametrosCostos = () => {
           }
           setTipoProductoForm(emptyTipoProducto);
         } catch (error) {
-          console.error('Error guardando tipo de producto:', error);
+          console.error("Error guardando tipo de producto:");
           const errorMessage = error?.response?.data?.error || error?.response?.data?.message || 'No se pudo guardar el tipo de producto. Revisa permisos o conexión con la base de datos.';
           setTipoProductoFeedback({ type: 'error', message: errorMessage });
         } finally {
@@ -225,7 +225,7 @@ const ParametrosCostos = () => {
         )
       );
     } catch (error) {
-      console.error('Error reordenando materiales:', error);
+      console.error("Error reordenando materiales:");
       const refreshed = await obtenerMaterialesDigitales();
       setMateriales(refreshed || []);
     }
@@ -251,7 +251,7 @@ const ParametrosCostos = () => {
         )
       );
     } catch (error) {
-      console.error('Error reordenando procesos:', error);
+      console.error("Error reordenando procesos:");
       const refreshed = await obtenerProcesosDigitales();
       setProcesos(refreshed || []);
     }
@@ -276,7 +276,7 @@ const ParametrosCostos = () => {
         )
       );
     } catch (error) {
-      console.error('Error reordenando costos operativos:', error);
+      console.error("Error reordenando costos operativos:");
       const refreshed = await obtenerCostosOperativosDigitales();
       setOperativos(refreshed || []);
     }
@@ -320,7 +320,7 @@ const ParametrosCostos = () => {
           }
           setMaterialForm(emptyMaterial);
         } catch (error) {
-          console.error('Error guardando material:', error);
+          console.error("Error guardando material:");
         }
       },
     });
@@ -364,7 +364,7 @@ const ParametrosCostos = () => {
           }
           setProcesoForm(emptyProceso);
         } catch (error) {
-          console.error('Error guardando proceso:', error);
+          console.error("Error guardando proceso:");
         }
       },
     });
@@ -406,7 +406,7 @@ const ParametrosCostos = () => {
           }
           setOperativoForm(emptyOperativo);
         } catch (error) {
-          console.error('Error guardando costo operativo:', error);
+          console.error("Error guardando costo operativo:");
         }
       },
     });
@@ -447,7 +447,7 @@ const ParametrosCostos = () => {
       }
       setMargenForm(emptyMargen);
     } catch (error) {
-      console.error('Error guardando margen:', error);
+      console.error("Error guardando margen:");
     }
   };
 
@@ -483,7 +483,7 @@ const ParametrosCostos = () => {
       }
       setPlazoForm(emptyPlazo);
     } catch (error) {
-      console.error('Error guardando plazo:', error);
+      console.error("Error guardando plazo:");
     }
   };
 

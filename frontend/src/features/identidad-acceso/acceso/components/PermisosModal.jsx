@@ -59,7 +59,7 @@ const PermisosModal = ({ usuario, onClose, onSave }) => {
         setPermisos(permisosMap);
       }
     } catch (error) {
-      console.error('Error al cargar permisos:', error);
+      console.error("Error al cargar permisos:");
     } finally {
       setLoading(false);
     }
@@ -118,7 +118,7 @@ const PermisosModal = ({ usuario, onClose, onSave }) => {
         alert('Error al guardar permisos');
       }
     } catch (error) {
-      console.error('Error al guardar permisos:', error);
+      console.error("Error al guardar permisos:");
       alert('Error al guardar permisos');
     } finally {
       setSaving(false);

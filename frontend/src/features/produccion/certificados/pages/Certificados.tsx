@@ -37,7 +37,7 @@ const Certificados: React.FC = () => {
       });
       setCertificados(arr);
     } catch (err: any) {
-      console.error(err);
+      console.error("Error en el frontend");
       toast.error(err.message || 'Error al cargar certificados');
     } finally { setLoading(false); }
   };
@@ -57,7 +57,7 @@ const Certificados: React.FC = () => {
       if (!data.success || !data.pdf) throw new Error('Respuesta inválida al generar vista previa');
       setPreviewUrl(data.pdf);
     } catch (err: any) {
-      console.error('Error en verPDF certificados:', err);
+      console.error("Error en verPDF certificados:");
       toast.error(err.message || 'Error al cargar el PDF');
       setShowPreview(false);
     } finally {

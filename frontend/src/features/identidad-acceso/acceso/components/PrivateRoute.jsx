@@ -87,7 +87,7 @@ export default function PrivateRoute({
     if (!allowedRoles.some((role) => currentUserHasRole(role))) {
       // En lugar de bloquear completamente, permitir acceso si tiene permisos
       // Los componentes internos verificarán los permisos CRUD específicos
-      console.log(`⚠️ Usuario con rol "${rol}" intentando acceder a ruta que requiere roles:`, allowedRoles);
+      
       // Por ahora permitir el acceso - los permisos se verificarán dentro
       // return <Navigate to="/no-autorizado" replace />;
       

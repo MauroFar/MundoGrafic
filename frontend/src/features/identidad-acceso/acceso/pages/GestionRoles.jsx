@@ -20,7 +20,7 @@ function GestionRoles() {
       const data = await rolesService.obtenerTodosLosRoles();
       setRoles(data);
     } catch (error) {
-      console.error('Error cargando roles:', error);
+      console.error("Error cargando roles:");
       setError('Error al cargar roles');
     } finally {
       setLoading(false);
@@ -67,7 +67,7 @@ function GestionRoles() {
       await cargarRoles();
       cancelar();
     } catch (error) {
-      console.error('Error guardando rol:', error);
+      console.error("Error guardando rol:");
       setError(error.response?.data?.error || 'Error al guardar el rol');
     }
   };
@@ -82,7 +82,7 @@ function GestionRoles() {
       );
       await cargarRoles();
     } catch (error) {
-      console.error('Error actualizando estado:', error);
+      console.error("Error actualizando estado:");
       setError(error.response?.data?.error || 'Error al actualizar estado');
     }
   };
@@ -102,7 +102,7 @@ function GestionRoles() {
       await rolesService.eliminarRol(id);
       await cargarRoles();
     } catch (error) {
-      console.error('Error eliminando rol:', error);
+      console.error("Error eliminando rol:");
       setError(error.response?.data?.error || 'Error al eliminar el rol');
     }
   };

@@ -42,7 +42,7 @@ function GestionUsuarios() {
       setAreas(areasData);
       setRoles(rolesData);
     }).catch(error => {
-      console.error('Error cargando datos:', error);
+      console.error("Error cargando datos:");
       setLoading(false);
     });
     // eslint-disable-next-line
@@ -277,7 +277,7 @@ function GestionUsuarios() {
         alert(`❌ Error al guardar la firma: ${errorMessage}`);
       }
     } catch (error) {
-      console.error('Error al guardar firma:', error);
+      console.error("Error al guardar firma:");
       alert(`❌ Error de conexión: ${error.message}`);
     }
   };

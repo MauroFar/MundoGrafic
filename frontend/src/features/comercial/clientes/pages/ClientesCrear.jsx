@@ -45,7 +45,7 @@ import { obtenerClientePorId, crearCliente, actualizarCliente } from "../api/cli
         notas: data.notas || ''
       });
     } catch (error) {
-      console.error('Error al cargar cliente:', error);
+      console.error("Error al cargar cliente:");
       toast.error('Error al cargar los datos del cliente');
       navigate('/clientes/ver');
     } finally {
@@ -104,7 +104,7 @@ import { obtenerClientePorId, crearCliente, actualizarCliente } from "../api/cli
       // Redirigir a la lista de clientes
       navigate("/clientes/ver");
     } catch (error) {
-      console.error("Error al guardar cliente:", error);
+      console.error("Error al guardar cliente:");
       const errorMessage =
         error?.response?.data?.details ||
         error?.response?.data?.error ||

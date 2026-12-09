@@ -489,38 +489,38 @@ const OrdenesVer: React.FC = () => {
 
   const verPDF = async (id: number) => {
     try {
-      console.log('🔍 Iniciando vista previa de PDF para orden:', id);
+      
       setPreviewUrl(null);
       setShowPreview(true);
       setPreviewLoading(true);
       
-      console.log('📡 Solicitando PDF al backend...');
+      
       const token = localStorage.getItem("token");
       const response = await fetch(`${apiUrl}/api/ordenTrabajo/${id}/preview`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
-      console.log('📥 Respuesta recibida:', response.status, response.statusText);
+      
       
       if (!response.ok) {
-        console.error('❌ Error en respuesta:', response.status);
+        console.error("❌ Error en respuesta:");
         throw new Error('Error al obtener el PDF');
       }
       
       const data = await response.json();
-      console.log('📦 Datos recibidos:', data.success);
+      
       
       if (!data.success || !data.pdf) {
-        console.error('❌ Respuesta inválida:', data);
+        console.error("❌ Respuesta inválida:");
         throw new Error('Respuesta inválida al generar vista previa');
       }
       
-      console.log('✅ PDF en base64 recibido');
+      
       setPreviewUrl(data.pdf);
-      console.log('🎉 Vista previa lista para mostrar');
+      
     } catch (error: any) {
-      console.error('❌ Error en verPDF:', error);
+      console.error("❌ Error en verPDF:");
       toast.error('Error al cargar el PDF: ' + error.message);
       setShowPreview(false);
     } finally {
@@ -696,7 +696,7 @@ const OrdenesVer: React.FC = () => {
       setPagina(1);
       await cargarOrdenes(true);
     } catch (error: any) {
-      console.error('Error al cancelar producción:', error);
+      console.error("Error al cancelar producción:");
       toast.error(error.message || 'Error al cancelar producción');
     } finally {
       setLoading(false);
@@ -720,7 +720,7 @@ const OrdenesVer: React.FC = () => {
       setOrdenDetalle(data);
       setShowDetalleModal(true);
     } catch (error: any) {
-      console.error('Error al cargar detalle:', error);
+      console.error("Error al cargar detalle:");
       toast.error('Error al cargar los detalles de la orden de trabajo');
     }
   };
@@ -747,7 +747,7 @@ const OrdenesVer: React.FC = () => {
       setCotizacionDetalle(data);
       setShowCotizacionModal(true);
     } catch (error: any) {
-      console.error('Error al cargar detalle de cotización:', error);
+      console.error("Error al cargar detalle de cotización:");
       toast.error('Error al cargar los detalles de la cotización');
     }
   };

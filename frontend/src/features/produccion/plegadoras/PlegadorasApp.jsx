@@ -52,7 +52,7 @@ function crearDbLocal() {
   if (!st) { st = clon(SEMILLA); try { localStorage.setItem(DB_KEY, JSON.stringify(st)) } catch (e) {} }
   const subs = new Set();
   const guardar = () => { try { localStorage.setItem(DB_KEY, JSON.stringify(st)) } catch (e) {} };
-  const avisar = () => subs.forEach(f => { try { f() } catch (e) { console.error(e) } });
+  const avisar = () => subs.forEach(f => { try { f() } catch (e) { console.error("Error en el frontend") } });
   const cambio = () => { guardar(); avisar() };
   // sincroniza entre pestañas del mismo navegador
   window.addEventListener('storage', e => { if (e.key === DB_KEY) { st = leer() || {}; avisar() } });

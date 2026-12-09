@@ -10,7 +10,7 @@ const PageNotFound = () => {
     if (!alreadyRedirected.current) {
       alreadyRedirected.current = true;
       // Redirigir al menú sin alert bloqueante — el toast o consola dan el contexto
-      console.warn(`[PageNotFound] Ruta no encontrada: ${location.pathname}${location.search}`);
+      console.warn("[PageNotFound] Ruta no encontrada:");
       navigate("/welcome", { replace: true });
     }
   }, [navigate, location]);

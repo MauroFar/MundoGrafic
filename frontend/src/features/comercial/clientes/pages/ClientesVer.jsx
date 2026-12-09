@@ -33,7 +33,7 @@ const ClientesVer = () => {
       setClientes(data);
       setFilteredClientes(data);
     } catch (error) {
-      console.error('Error al cargar clientes:', error);
+      console.error("Error al cargar clientes:");
       toast.error('Error al cargar los clientes');
     } finally {
       setLoading(false);
@@ -90,7 +90,7 @@ const ClientesVer = () => {
         toast.success('Cliente eliminado exitosamente');
         cargarClientes(); // Recargar la lista
       } catch (error) {
-        console.error('Error al eliminar cliente:', error);
+        console.error("Error al eliminar cliente:");
         if (error.response?.status === 409) {
           // Mostrar modal detallado
           const errorData = error.response?.data;

@@ -260,7 +260,7 @@ const GestionCalidadKanban = () => {
       setItems(rows);
       if (rows.length > 0) setSelectedId((prev) => prev ?? rows[0].qa_gate_id);
     } catch (err) {
-      console.error('Error cargando cola QA:', err);
+      console.error("Error cargando cola QA:");
     } finally {
       setLoading(false);
     }
@@ -288,7 +288,7 @@ const GestionCalidadKanban = () => {
       setHistorialKpis(data.kpis  || {});
       setHistorialPage(page);
     } catch (err) {
-      console.error('Error cargando historial QA:', err);
+      console.error("Error cargando historial QA:");
     } finally {
       setHistorialLoading(false);
     }
@@ -338,7 +338,7 @@ const GestionCalidadKanban = () => {
       gates[`${ordenId}:${etapaId}`] = { estado, updatedAt: new Date().toISOString() };
       localStorage.setItem(QA_STORAGE_KEY, JSON.stringify(gates));
       window.dispatchEvent(new Event('qa-gates-updated'));
-    } catch (e) { console.error('Error sincronizando gate local', e); }
+    } catch (e) { console.error("Error sincronizando gate local"); }
   };
 
   const resolver = async (estado) => {
@@ -360,7 +360,7 @@ const GestionCalidadKanban = () => {
       setSelectedId(null);
       await cargar();
     } catch (err) {
-      console.error('Error resolviendo gate QA:', err);
+      console.error("Error resolviendo gate QA:");
       alert('No se pudo guardar la decisión. Verifica la conexión.');
     } finally { setSaving(false); }
   };
@@ -377,7 +377,7 @@ const GestionCalidadKanban = () => {
       if (!res.ok) throw new Error('Error guardando borrador');
       await cargar();
     } catch (err) {
-      console.error('Error guardando borrador QA:', err);
+      console.error("Error guardando borrador QA:");
       alert('No se pudo guardar. Verifica la conexión.');
     } finally { setSaving(false); }
   };

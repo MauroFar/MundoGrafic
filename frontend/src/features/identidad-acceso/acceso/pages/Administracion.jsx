@@ -20,7 +20,7 @@ const Administracion = () => {
         setLoading(false);
       })
       .catch(err => {
-        console.error('Error cargando módulos:', err);
+        console.error("Error cargando módulos:");
         setLoading(false);
       });
   }, []);

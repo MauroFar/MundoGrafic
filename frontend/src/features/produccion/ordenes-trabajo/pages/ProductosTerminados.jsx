@@ -167,7 +167,7 @@ const ProductosTerminados = () => {
       }
       setEtapasDestino([ETAPA_ENTREGADO]);
     } catch (err) {
-      console.error('No se pudo cargar workflow digital', err);
+      console.error("No se pudo cargar workflow digital");
       setEtapasDestino([ETAPA_ENTREGADO]);
     }
   };
@@ -200,7 +200,7 @@ const ProductosTerminados = () => {
       });
       setOrdenes(filtrados);
     } catch (err) {
-      console.error(err);
+      console.error("Error en el frontend");
       toast.error(err.message || 'Error al cargar los productos terminados');
     } finally {
       setLoading(false);
@@ -282,7 +282,7 @@ const ProductosTerminados = () => {
       toast.success(`Orden ${orden.numero_orden} enviada a ${etapaDestinoTitulo}`);
       await cargarOrdenes();
     } catch (err) {
-      console.error(err);
+      console.error("Error en el frontend");
       toast.error(err.message || 'No se pudo enviar la orden a proceso');
     }
   };

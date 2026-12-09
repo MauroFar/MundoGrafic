@@ -548,7 +548,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
 
   // Log cuando cambia numero_orden para debugging
   useEffect(() => {
-    console.log('🔄 FRONTEND - numero_orden cambió a:', numero_orden);
+    
   }, [numero_orden]);
 
   // Estados para los campos técnicos (ejemplo, agrega todos los que necesites)
@@ -1183,16 +1183,16 @@ const OrdendeTrabajoEditar: React.FC = () => {
           return res.json();
         })
         .then((data) => {
-          console.log('📦 Datos de orden cargados para edición:', data);
+          
           setOrdenData(data);
           // Establecer el tipo de orden cuando se carga para edición
           if (data.tipo_orden) {
-            console.log('🔧 Estableciendo tipo de orden para edición:', data.tipo_orden);
+            
             setTipoOrdenSeleccionado(data.tipo_orden);
           }
         })
         .catch((error) => {
-          console.error("Error al cargar orden existente:", error);
+          console.error("Error al cargar orden existente:");
           toast.error('Error al cargar la orden');
         });
     } else if (
@@ -1272,7 +1272,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
         .catch(() => setNumero_orden(''));
     } else if (cotizacionId) {
       // NUEVO: Si hay cotizacionId, cargar datos del cliente y cotización
-      console.log('🔍 Detectado cotizacionId, cargando datos...', cotizacionId);
+      
       
       // Si viene producto(s) por state, usarlo(s) para inicializar concepto, cantidad y productosDigital
       if (location.state?.productos && Array.isArray(location.state.productos) && location.state.productos.length > 0) {
@@ -1282,7 +1282,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
         setCantidad(productosState[0].cantidad ? String(productosState[0].cantidad) : '');
         // Inicializar productosDigital con todos los productos seleccionados
         if (location.state?.tipoOrden === 'digital') {
-          console.log('🔧 Inicializando varios productos digitales desde cotización:', productosState.length);
+          
           const iniciales = productosState.map((producto: any) => ({
             cantidad: producto.cantidad ? String(producto.cantidad) : '',
             cod_mg: '',
@@ -1307,7 +1307,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
         // Si es orden digital, inicializar el primer producto con datos de la cotización
         // El usuario puede editarlo o agregar más productos
         if (location.state?.tipoOrden === 'digital') {
-          console.log('🔧 Inicializando producto digital desde cotización:', producto);
+          
           setProductosDigital([{
             cantidad: producto.cantidad ? String(producto.cantidad) : '',
             cod_mg: '',
@@ -1337,7 +1337,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
           return response.json();
         })
         .then((data) => {
-          console.log('📦 Datos de cotización recibidos:', data);
+          
           // Setear ordenData para que no se quede en "Cargando..."
           setOrdenData(data);
           // Setear TODOS los datos del cliente
@@ -1359,12 +1359,12 @@ const OrdendeTrabajoEditar: React.FC = () => {
         .then(res => res?.json())
         .then(data => {
           if (data) {
-            console.log('🔢 Próximo número de orden:', data.proximoNumero);
+            
             setNumero_orden(data.proximoNumero);
           }
         })
         .catch((error) => {
-          console.error("❌ Error al cargar datos de cotización:", error);
+          console.error("❌ Error al cargar datos de cotización:");
           // En caso de error, setear un objeto vacío para que no se quede cargando
           setOrdenData({});
           toast.error('Error al cargar datos de la cotización');
@@ -1382,7 +1382,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
 
     // Sincronizar estados individuales con ordenData cuando cambia
  useEffect(() => {
-   console.log('🔄 useEffect - ordenData recibido:', ordenData);
+   
    
    // Si hay producto seleccionado por state, no sobrescribir concepto/cantidad
    const productoSeleccionado = location.state && location.state.producto;
@@ -1459,9 +1459,9 @@ const OrdendeTrabajoEditar: React.FC = () => {
       // Sincronizar campos específicos para órdenes digitales
       if (ordenData.tipo_orden === 'digital') {
         setMaterialesAdicionales([]);
-        console.log('🔧 Sincronizando campos digitales del detalle:', ordenData.detalle);
-        console.log('🔍 productos_digital RAW:', ordenData.detalle?.productos_digital);
-        console.log('🔍 tipo de productos_digital:', typeof ordenData.detalle?.productos_digital);
+        
+        
+        
         
         // Material, impresion, observaciones para digital (estados específicos)
         setMaterialDigital(ordenData.detalle?.material || '');
@@ -1492,9 +1492,9 @@ const OrdendeTrabajoEditar: React.FC = () => {
             const productos = typeof ordenData.detalle.productos_digital === 'string' 
               ? JSON.parse(ordenData.detalle.productos_digital)
               : ordenData.detalle.productos_digital;
-            console.log('📦 Productos digitales parseados:', productos);
-            console.log('📦 Es array?:', Array.isArray(productos));
-            console.log('📦 Cantidad de productos:', Array.isArray(productos) ? productos.length : 'N/A');
+            
+            
+            
             // Asegurar que siempre sea un array
             const productosArr = Array.isArray(productos) ? productos : [];
             setProductosDigital(productosArr);
@@ -1532,13 +1532,13 @@ const OrdendeTrabajoEditar: React.FC = () => {
               .filter((it): it is InfoTecnicaProducto => it !== null);
             setInfoTecnicaProductosDigital(infoTecnicaRestaurada);
           } catch (e) {
-            console.error('❌ Error al parsear productos digitales:', e);
-            console.error('❌ Valor que causó error:', ordenData.detalle?.productos_digital);
+            console.error("❌ Error al parsear productos digitales:");
+            console.error("❌ Valor que causó error:");
             setProductosDigital([]);
           }
         } else {
           // Si no hay productos, establecer array vacío
-          console.log('⚠️ No hay productos_digital en el detalle');
+          
           setProductosDigital([]);
         }
       }
@@ -1562,21 +1562,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
     // Sincronizar campos de Responsables del Proceso
     // Ahora los responsables vienen del detalle (no de orden_trabajo directamente)
     const detalleResponsables = ordenData.detalle || {};
-    console.log('🔄 Sincronizando Responsables del Proceso desde detalle:', {
-      vendedor: detalleResponsables.vendedor,
-      preprensa_responsable: detalleResponsables.preprensa_responsable,
-      impresion_responsable: detalleResponsables.impresion_responsable,
-      laminado_responsable: detalleResponsables.laminado_responsable,
-      barnizado_responsable: detalleResponsables.barnizado_responsable,
-      troquelado_flexible_responsable: detalleResponsables.troquelado_flexible_responsable,
-      troquelado_plano_responsable: detalleResponsables.troquelado_plano_responsable,
-      rebobinado_responsable: detalleResponsables.rebobinado_responsable,
-      refilado_termoencogible_responsable: detalleResponsables.refilado_termoencogible_responsable,
-      sellado_termoencogible_responsable: detalleResponsables.sellado_termoencogible_responsable,
-      corte_termoencogible_responsable: detalleResponsables.corte_termoencogible_responsable,
-      terminado_responsable: detalleResponsables.terminado_responsable,
-      liberacion_producto: detalleResponsables.liberacion_producto,
-    });
+    
     
     setVendedor(detalleResponsables.vendedor || '');
     setFacturadoResponsable(detalleResponsables.facturado || '');
@@ -1644,9 +1630,9 @@ const OrdendeTrabajoEditar: React.FC = () => {
   // Efecto para obtener el próximo número de orden cuando sea necesario
   useEffect(() => {
     if (!ordenId) {
-      console.log('🔄 FRONTEND - Obteniendo próximo número de orden...');
-      console.log('📋 FRONTEND - cotizacionId:', cotizacionId);
-      console.log('📋 FRONTEND - ordenId:', ordenId);
+      
+      
+      
       
       // Obtener el próximo número si estamos creando una nueva orden (con o sin cotización)
       const token = localStorage.getItem('token');
@@ -1655,15 +1641,15 @@ const OrdendeTrabajoEditar: React.FC = () => {
       })
         .then(res => res.json())
         .then(data => {
-          console.log('✅ FRONTEND - Próximo número obtenido:', data.proximoNumero);
+          
           setNumero_orden(data.proximoNumero);
         })
         .catch((error) => {
-          console.error('❌ FRONTEND - Error al obtener próximo número:', error);
+          console.error("❌ FRONTEND - Error al obtener próximo número:");
           setNumero_orden('');
         });
     } else {
-      console.log('🔄 FRONTEND - No obteniendo próximo número (editando orden existente)');
+      
     }
   }, [cotizacionId, ordenId, apiUrl]);
 
@@ -1681,7 +1667,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
 
   // Función de validación de campos (solo campos esenciales son obligatorios)
   const validarCampos = () => {
-    console.log('🔍 FRONTEND - Ejecutando validación de campos');
+    
     
     // Asegurar que todos los valores sean strings
     const nombreClienteStr = asegurarString(nombre_cliente);
@@ -1690,19 +1676,13 @@ const OrdendeTrabajoEditar: React.FC = () => {
     const cantidadPliegosCompraStr = asegurarString(cantidadPliegosCompra);
     const excesoStr = asegurarString(exceso);
     
-    console.log('🔍 FRONTEND - Valores convertidos a string:', {
-      nombreClienteStr,
-      conceptoSrt,
-      cantidadStr,
-      cantidadPliegosCompraStr,
-      excesoStr
-    });
+    
     
     const errores: string[] = [];
     
     // Solo campos esenciales son obligatorios
     if (!nombreClienteStr.trim()) {
-      console.log('❌ FRONTEND - Cliente vacío');
+      
       errores.push('El campo Cliente es obligatorio.');
     }
 
@@ -1710,11 +1690,11 @@ const OrdendeTrabajoEditar: React.FC = () => {
     if (tipoOrdenSeleccionado !== 'digital') {
       // Estas reglas aplican solo para ORDEN OFFSET
       if (!conceptoSrt.trim()) {
-        console.log('❌ FRONTEND - Concepto vacío');
+        
         errores.push('El campo Concepto es obligatorio.');
       }
       if (!cantidadStr.trim() || isNaN(Number(cantidadStr))) {
-        console.log('❌ FRONTEND - Cantidad inválida:', cantidadStr);
+        
         errores.push('La Cantidad debe ser un número.');
       }
     }
@@ -1733,7 +1713,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       errores.push('El Exceso debe ser un número.');
     }
     
-    console.log('✅ FRONTEND - Validación completada, errores:', errores);
+    
     return errores;
   };
 
@@ -1755,7 +1735,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
         void buscarClientePorNombre(pedido.cliente);
       }
     } catch (error) {
-      console.error('❌ Error al cargar pedido desde la base de datos:', error);
+      console.error("❌ Error al cargar pedido desde la base de datos:");
     }
   };
 
@@ -1777,7 +1757,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       setDireccion_cliente(cliente.direccion || cliente.direccion_cliente || '');
       setClienteIdSeleccionado(Number(clienteId));
     } catch (error) {
-      console.error('❌ Error al cargar cliente desde la base de datos:', error);
+      console.error("❌ Error al cargar cliente desde la base de datos:");
     }
   };
 
@@ -1808,7 +1788,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       setDireccion_cliente(cliente.direccion || cliente.direccion_cliente || '');
       setClienteIdSeleccionado(Number(cliente.id));
     } catch (error) {
-      console.error('❌ Error al buscar cliente por nombre:', error);
+      console.error("❌ Error al buscar cliente por nombre:");
       setNombre_cliente(texto);
       setContacto('');
       setTelefono_cliente('');
@@ -1821,7 +1801,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
     setLoadingClientes(true);
     try {
       const token = localStorage.getItem("token");
-      console.log('🔍 Cargando todos los clientes...');
+      
       
       const res = await fetch(`${apiUrl}/api/clientes`, {
         headers: {
@@ -1834,7 +1814,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       }
       
       const data = await res.json();
-      console.log('✅ Clientes cargados:', data.length);
+      
       
       // Normalizar los datos para que tengan los campos esperados
       const clientesNormalizados = data.map((cliente: any) => ({
@@ -1848,7 +1828,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       
       setClientesSugeridos(clientesNormalizados);
     } catch (error) {
-      console.error('❌ Error al cargar clientes:', error);
+      console.error("❌ Error al cargar clientes:");
       setClientesSugeridos([]);
     } finally {
       setLoadingClientes(false);
@@ -1878,7 +1858,7 @@ const OrdendeTrabajoEditar: React.FC = () => {
       const data = await res.json();
       setCotizacionesVinculables(Array.isArray(data) ? data : []);
     } catch (error: any) {
-      console.error('❌ Error cargando cotizaciones vinculables:', error);
+      console.error("❌ Error cargando cotizaciones vinculables:");
       toast.error(error.message || 'No se pudo cargar las cotizaciones');
       setCotizacionesVinculables([]);
     } finally {
@@ -1936,12 +1916,12 @@ const OrdendeTrabajoEditar: React.FC = () => {
           setOrdenData(refreshedData);
         }
       } catch (refreshError) {
-        console.warn('⚠️ No se pudo recargar datos de la orden:', refreshError);
+        console.warn("⚠️ No se pudo recargar datos de la orden:");
       }
       
       toast.success(`Cotización ${cotizacion.codigo_cotizacion} vinculada correctamente`);
     } catch (error: any) {
-      console.error('❌ Error al vincular cotización:', error);
+      console.error("❌ Error al vincular cotización:");
       toast.error(error.message || 'Error al vincular cotización');
     }
   };
@@ -1949,8 +1929,8 @@ const OrdendeTrabajoEditar: React.FC = () => {
   // Modificar crearOrdenTrabajo para mostrar modal de éxito y redirigir
   const crearOrdenTrabajo = async (forzarSinArtes = false) => {
     if (modoSoloLectura) return;
-    console.log('🚀 FRONTEND - Iniciando creación de orden');
-    console.log('🔍 FRONTEND - Verificando que la función se ejecute');
+    
+    
     
     // Validar permisos ANTES de continuar
     if (!verificarYMostrarError('ordenes_trabajo', 'crear', 'crear esta orden de trabajo')) {
@@ -1970,7 +1950,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
 
     const errores = validarCampos();
     if (errores.length > 0) {
-      console.log('❌ FRONTEND - Errores de validación:', errores);
+      
       setValidationErrors(errores);
       setShowValidationModal(true);
       return;
@@ -1982,7 +1962,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
       return;
     }
     
-    console.log('✅ FRONTEND - Validación pasada, enviando datos...');
+    
 
     // Para órdenes DIGITALES, si no hay concepto/cantidad en la cabecera,
     // tomamos valores por defecto desde el primer producto digital
@@ -2091,7 +2071,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
       }
     };
     
-    console.log('📤 FRONTEND - Datos a enviar:', dataToSend);
+    
     
     try {
       const token = localStorage.getItem("token");
@@ -2104,16 +2084,16 @@ const pedidoTieneFechasPreCargadas = Boolean(
         body: JSON.stringify(dataToSend)
       });
       
-      console.log('📥 FRONTEND - Respuesta recibida:', response.status, response.statusText);
+      
       
       if (!response.ok) {
         const errorData = await response.text();
-        console.error('❌ FRONTEND - Error en respuesta:', errorData);
+        console.error("❌ FRONTEND - Error en respuesta:");
         throw new Error("Error al crear la orden");
       }
       
       const data = await response.json();
-      console.log('✅ FRONTEND - Orden creada exitosamente:', data);
+      
       setOrdenGuardadaNumero(data.numero_orden || null);
       setOrdenGuardadaId(data.id || null);
       setShowSuccessModal(true);
@@ -2126,7 +2106,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
         }
       }));
     } catch (error) {
-      console.error('❌ FRONTEND - Error en catch:', error);
+      console.error("❌ FRONTEND - Error en catch:");
       alert("Ocurrió un error al guardar la orden de trabajo.");
     }
   };
@@ -2144,8 +2124,8 @@ const pedidoTieneFechasPreCargadas = Boolean(
   const ejecutarActualizacion = async () => {
     if (modoSoloLectura) return;
     setShowConfirmUpdateModal(false);
-    console.log('🚀 FRONTEND - Iniciando actualización de orden');
-    console.log('📋 FRONTEND - ordenId:', ordenId);
+    
+    
 
     if (!puedeActualizarOrden) {
       toast.info('Esta orden ya fue enviada a producción y solo un usuario admin puede actualizarla. Usa Crear como Nueva.');
@@ -2159,7 +2139,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
     
     const errores = validarCampos();
     if (errores.length > 0) {
-      console.log('❌ FRONTEND - Errores de validación:', errores);
+      
       setValidationErrors(errores);
       setShowValidationModal(true);
       return;
@@ -2286,7 +2266,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
       }));
     } catch (error: unknown) {
       const err = error as Error;
-      console.error("Error al actualizar la orden:", err.message);
+      console.error("Error al actualizar la orden:");
       alert("Error al actualizar la orden de trabajo: " + err.message);
     }
   };
@@ -2301,8 +2281,8 @@ const pedidoTieneFechasPreCargadas = Boolean(
   const ejecutarCrearComoNueva = async (forzarSinArtes = false) => {
     if (modoSoloLectura) return;
     setShowConfirmCreateNewModal(false);
-    console.log('🚀 FRONTEND - Iniciando creación de orden como nueva');
-    console.log('📋 FRONTEND - ordenId actual:', ordenId);
+    
+    
     
     // Validar permisos ANTES de continuar
     if (!verificarYMostrarError('ordenes_trabajo', 'crear', 'crear esta orden de trabajo')) {
@@ -2311,7 +2291,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
     
     const errores = validarCampos();
     if (errores.length > 0) {
-      console.log('❌ FRONTEND - Errores de validación:', errores);
+      
       setValidationErrors(errores);
       setShowValidationModal(true);
       return;
@@ -2324,7 +2304,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
     }
 
     try {
-      console.log('🚀 FRONTEND - Iniciando creación de orden como nueva');
+      
       
       // Obtener el próximo número de orden
       const responseProximo = await fetch(`${apiUrl}/api/ordenTrabajo/proximoNumero`, {
@@ -2336,7 +2316,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
       const dataProximo = await responseProximo.json();
       const nuevoNumeroOrden = dataProximo.proximoNumero;
       
-      console.log('✅ FRONTEND - Próximo número obtenido:', nuevoNumeroOrden);
+      
       
       // Reusar misma lógica de cantidad/concepto que en la creación
       const cantidadParaBackend =
@@ -2438,7 +2418,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
         }
       };
       
-      console.log('📤 FRONTEND - Datos a enviar para nueva orden:', dataToSend);
+      
       
       const token = localStorage.getItem("token");
       const response = await fetch(`${apiUrl}/api/ordenTrabajo/crearOrdenTrabajo`, {
@@ -2450,16 +2430,16 @@ const pedidoTieneFechasPreCargadas = Boolean(
         body: JSON.stringify(dataToSend)
       });
       
-      console.log('📥 FRONTEND - Respuesta recibida:', response.status, response.statusText);
+      
       
       if (!response.ok) {
         const errorData = await response.text();
-        console.error('❌ FRONTEND - Error en respuesta:', errorData);
+        console.error("❌ FRONTEND - Error en respuesta:");
         throw new Error("Error al crear la nueva orden");
       }
       
       const data = await response.json();
-      console.log('✅ FRONTEND - Nueva orden creada exitosamente:', data);
+      
       
       setOrdenGuardadaNumero(data.numero_orden || null);
       setOrdenGuardadaId(data.id || null);
@@ -2474,7 +2454,7 @@ const pedidoTieneFechasPreCargadas = Boolean(
         }
       }));
     } catch (error) {
-      console.error('❌ FRONTEND - Error en catch:', error);
+      console.error("❌ FRONTEND - Error en catch:");
       alert("Ocurrió un error al crear la nueva orden de trabajo.");
     }
   };

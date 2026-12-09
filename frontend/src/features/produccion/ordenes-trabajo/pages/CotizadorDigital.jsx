@@ -339,7 +339,7 @@ const CotizadorDigital = ({ isModal = false, onApply = null, onClose = null, ini
           }
         }
       } catch (error) {
-        console.error('Error cargando cotizador digital:', error);
+        console.error("Error cargando cotizador digital:");
       } finally {
         setLoading(false);
       }

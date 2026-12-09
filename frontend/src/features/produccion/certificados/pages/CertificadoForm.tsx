@@ -316,7 +316,7 @@ const CertificadoForm: React.FC = () => {
         // pero permitimos recalcular automáticamente si el usuario cambia la fecha de elaboración.
         setFechaCaducidadManual(false);
       } catch (err) {
-        console.error(err);
+        console.error("Error en el frontend");
         alert('Error cargando certificado');
       }
     };
@@ -412,7 +412,7 @@ const CertificadoForm: React.FC = () => {
           return { ...f, caracteristicas: rows };
         });
       } catch (err) {
-        console.error('Error cargando catalogo caracteristicas', err);
+        console.error("Error cargando catalogo caracteristicas");
       }
     };
     loadCatalog();
@@ -643,7 +643,7 @@ const CertificadoForm: React.FC = () => {
       if (!data.success || !data.pdf) throw new Error('Respuesta inválida al generar vista previa');
       setPreviewUrl(data.pdf);
     } catch (err: any) {
-      console.error('Error en verPDF certificado:', err);
+      console.error("Error en verPDF certificado:");
       toast.error(err.message || 'Error al cargar el PDF');
       setShowPreview(false);
     } finally {

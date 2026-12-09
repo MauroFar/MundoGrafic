@@ -367,7 +367,7 @@ const VistaKanban = () => {
     try {
       return JSON.parse(localStorage.getItem(OPERACIONES_PREVIEW_KEY) || '{}');
     } catch (error) {
-      console.error('No se pudo cargar la vista previa de operaciones del Kanban:', error);
+      console.error("No se pudo cargar la vista previa de operaciones del Kanban:");
       return {};
     }
   });
@@ -427,7 +427,7 @@ const VistaKanban = () => {
   };
   const saveOffsetSubstageOverrides = (map) => {
     try { localStorage.setItem(OFFSET_SUBSTAGE_OVERRIDES_KEY, JSON.stringify(map)); }
-    catch (e) { console.warn('No se pudo guardar overrides de sub-etapas', e); }
+    catch (e) { console.warn("No se pudo guardar overrides de sub-etapas"); }
   };
   const setOffsetSubstageOverride = (ordenId, columnaId) => {
     const all = loadOffsetSubstageOverrides();
@@ -502,12 +502,12 @@ const VistaKanban = () => {
         localStorage.setItem(QA_QUEUE_KEY, JSON.stringify(queue));
         window.dispatchEvent(new Event('qa-queue-updated'));
       } catch (err) {
-        console.error('Error actualizando caché QA', err);
+        console.error("Error actualizando caché QA");
       }
 
       return true;
     } catch (err) {
-      console.error('No se pudo crear QA gate en backend', err);
+      console.error("No se pudo crear QA gate en backend");
       return false;
     }
   };
@@ -528,7 +528,7 @@ const VistaKanban = () => {
       try {
         localStorage.setItem(OPERACIONES_PREVIEW_KEY, JSON.stringify(actualizada));
       } catch (error) {
-        console.error('No se pudo guardar la vista previa de operaciones del Kanban:', error);
+        console.error("No se pudo guardar la vista previa de operaciones del Kanban:");
       }
       return actualizada;
     });
@@ -594,7 +594,7 @@ const VistaKanban = () => {
       setMotivoCancelacionProduccion('');
       setAvisoKanban(`Producción de la OT #${orden.numero_orden} cancelada correctamente.`);
     } catch (error) {
-      console.error('Error al cancelar orden desde Kanban:', error);
+      console.error("Error al cancelar orden desde Kanban:");
       setAvisoKanban(error.message || 'No se pudo cancelar la orden de producción.');
     } finally {
       setGuardandoCancelacion(false);
@@ -755,7 +755,7 @@ const VistaKanban = () => {
       const raw = localStorage.getItem(QA_STORAGE_KEY);
       if (raw) setQaGates(JSON.parse(raw));
     } catch (err) {
-      console.error('No se pudo cargar estado de quality gates', err);
+      console.error("No se pudo cargar estado de quality gates");
     }
   }, []);
 
@@ -817,7 +817,7 @@ const VistaKanban = () => {
       if (!resp.ok) return;
       const json = await resp.json();
       if (json && json.workflow) {
-        console.log('🔁 Workflow raw desde backend:', json.workflow);
+        
         // If requesting digital workflow, prefer to use backend-provided workflow exactly
         if ((tipo || '').toString().toLowerCase() === 'digital') {
           const iconMap = { yellow: FaClock, blue: FaPlay, purple: FaPlay, orange: FaPlay, indigo: FaCheckCircle, green: FaCheckCircle, teal: FaPlay, gray: FaExclamationTriangle };
@@ -825,7 +825,7 @@ const VistaKanban = () => {
           setColumnas(cols);
           return cols;
         }
-        console.log('🔁 Workflow desde backend:', json.workflow);
+        
         // choose icons based on color mapping
         const iconMap = { yellow: FaClock, blue: FaPlay, purple: FaPlay, orange: FaPlay, indigo: FaCheckCircle, green: FaCheckCircle, teal: FaPlay, gray: FaExclamationTriangle, cyan: FaPlay, emerald: FaPlay };
         let cols = json.workflow.map(s => ({ ...s, icono: iconMap[s.color] || FaPlay }));
@@ -978,27 +978,27 @@ const VistaKanban = () => {
           }
         });
 
-        console.log('🔁 Columnas procesadas para Kanban (unicas):', uniqueCols.map(c => ({ id: c.id, titulo: c.titulo })));
+        
         // Si estamos en offset, comprobar si el workflow cambió y limpiar overrides locales
         try {
           if ((tipo || '').toString().toLowerCase() === 'offset') {
             const newSig = uniqueCols.map(c => c.id).join(',');
             const oldSig = loadOffsetWorkflowSignature();
             if (oldSig !== newSig) {
-              console.log('🧹 Workflow offset cambió: limpiando overrides locales');
+              
               clearOffsetSubstageOverrides();
               saveOffsetWorkflowSignature(newSig);
             }
           }
         } catch (e) {
-          console.warn('Error comprobando workflow signature', e);
+          console.warn("Error comprobando workflow signature");
         }
         setColumnas(uniqueCols);
         return uniqueCols;
       }
       return null;
     } catch (err) {
-      console.error('Error cargando workflow', err);
+      console.error("Error cargando workflow");
     }
   };
 
@@ -1017,15 +1017,6 @@ const VistaKanban = () => {
       }
 
       const data = await response.json();
-      console.log('📦 Órdenes recibidas del backend:', data);
-      // Debug: log each order's id, estado and tipo_orden to diagnose filtering
-      try {
-        if (Array.isArray(data.ordenes)) {
-          data.ordenes.forEach(o => console.debug(`🔎 Orden recibido id=${o.id} numero=${o.numero_orden} estado='${o.estado}' tipo_orden='${o.tipo_orden}'`));
-        }
-      } catch (e) {
-        console.error('Error al depurar órdenes recibidas', e);
-      }
 
       // Inicializar las columnas vacías dinámicamente
       const colsToUse = colsParam || columnas;
@@ -1037,23 +1028,11 @@ const VistaKanban = () => {
 
       // Filtrar por tipo de orden (offset|digital)
       const allOrdenes = (data.ordenes || []);
-      // Log counts per tipo_orden for debugging
-      const countsByTipo = allOrdenes.reduce((acc, o) => {
-        const t = ((o.tipo_orden || 'offset') + '').toString().toLowerCase();
-        acc[t] = (acc[t] || 0) + 1;
-        return acc;
-      }, {});
-      console.debug('📊 Conteo por tipo_orden recibido:', countsByTipo);
       let ordenesFiltradas = allOrdenes.filter(o => {
         const tipoOrdenRaw = (o.tipo_orden || '').toString().toLowerCase().trim();
         const esDigitalPorEstado = Boolean(o.estado_digital_key) || Boolean(o.estado_orden_digital_id);
         const tipoInferido = tipoOrdenRaw === 'digital' || esDigitalPorEstado ? 'digital' : 'offset';
         const keep = tipoInferido === workflowType;
-        if (!keep) {
-          console.debug(
-            `⛔ Orden ${o.id} filtrada (tipo_raw='${tipoOrdenRaw}', tipo_inferido='${tipoInferido}', workflowType='${workflowType}')`,
-          );
-        }
         return keep;
       });
 
@@ -1061,7 +1040,7 @@ const VistaKanban = () => {
 
       const conEstadoDigital = allOrdenes.filter(o => Boolean(o.estado_digital_key) || Boolean(o.estado_orden_digital_id)).length;
       const sinEstadoDigital = allOrdenes.filter(o => ((o.tipo_orden || '').toString().toLowerCase().trim() === 'digital') && !o.estado_digital_key && !o.estado_orden_digital_id).length;
-      console.debug(`✅ Órdenes tras filtrado por tipo ('${workflowType}'): ${ordenesFiltradas.length} de ${allOrdenes.length}`);
+      
 
       // Filtrar por número de orden si hay búsqueda activa
       if (busquedaActiva && busquedaActiva.trim() !== '') {
@@ -1135,12 +1114,10 @@ const VistaKanban = () => {
             const idMatch = colIdNorm && (estadoNorm === colIdNorm || estadoNorm.includes(colIdNorm) || colIdNorm.includes(estadoNorm));
 
             if (aliasMatch || idMatch) {
-              console.debug(`🧭 Match orden ${orden.id} estado='${estadoRaw}' -> columna='${col.id}' (estadoNorm='${estadoNorm}')`);
+              
               ordenesAgrupadas[col.id].push({ ...orden, responsable_actual: orden.vendedor || orden.preprensa || orden.prensa || orden.terminados || 'Sin asignar' });
               matched = true;
               break;
-            } else {
-              console.debug(`--- intentar orden ${orden.id} estado='${estadoRaw}' contra columna='${col.id}': aliases=${JSON.stringify(aliasArray)}`);
             }
           }
           if (!matched) {
@@ -1156,10 +1133,10 @@ const VistaKanban = () => {
           ordenesAgrupadas[k].sort((a, b) => (b.id || 0) - (a.id || 0));
         });
         pendientesAgrupadas = pendientes;
-        if (unmatched.size > 0) console.warn('⚠️ Estados sin match en Kanban (ir a aliases en workflow):', Array.from(unmatched));
+        if (unmatched.size > 0) console.warn("⚠️ Estados sin match en Kanban (ir a aliases en workflow):");
       }
 
-      console.log('✅ Órdenes agrupadas:', ordenesAgrupadas);
+      
       // Aplicar overrides locales de sub-etapa para workflow offset (solo visual, cliente)
       try {
         if ((workflowType || '').toString().toLowerCase() === 'offset') {
@@ -1187,7 +1164,7 @@ const VistaKanban = () => {
           });
         }
       } catch (e) {
-        console.warn('Error aplicando overrides de sub-etapa', e);
+        console.warn("Error aplicando overrides de sub-etapa");
       }
 
       const previewPrefix = `${workflowType}:`;
@@ -1241,11 +1218,11 @@ const VistaKanban = () => {
           setQaGates(gatesFromBackend);
         }
       } catch (err) {
-        console.warn('No se pudo sincronizar gates QA desde backend:', err);
+        console.warn("No se pudo sincronizar gates QA desde backend:");
       }
       // ────────────────────────────────────────────────────────────────────
     } catch (error) {
-      console.error('❌ Error al cargar órdenes:', error);
+      console.error("❌ Error al cargar órdenes:");
       setAvisoKanban('No se pudieron cargar ordenes de Kanban. Revisa token/permisos o endpoint.');
       // Mantener las columnas vacías en caso de error
       const colsToUse = colsParam || columnas;
@@ -1342,7 +1319,7 @@ const VistaKanban = () => {
     try {
       localStorage.removeItem(OPERACIONES_PREVIEW_KEY);
     } catch (error) {
-      console.error('No se pudo limpiar la vista previa de operaciones del Kanban:', error);
+      console.error("No se pudo limpiar la vista previa de operaciones del Kanban:");
       setAvisoKanban('No se pudo limpiar la vista previa guardada en este navegador.');
       return;
     }

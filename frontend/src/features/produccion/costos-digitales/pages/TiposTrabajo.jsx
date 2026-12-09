@@ -52,7 +52,7 @@ function TiposTrabajo() {
     ));
     setEditandoId(null);
     setTipoEditado({});
-    console.log('✅ Tipo de trabajo actualizado:', tipoEditado);
+    
   };
 
   const toggleActivo = (id) => {
@@ -85,7 +85,7 @@ function TiposTrabajo() {
       activo: true
     });
     setMostrarFormulario(false);
-    console.log('✅ Tipo de trabajo creado:', tipoConId);
+    
   };
 
   const activos = tipos.filter(t => t.activo).length;

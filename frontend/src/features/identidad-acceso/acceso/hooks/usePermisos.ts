@@ -55,7 +55,7 @@ export const usePermisos = () => {
         setPermisos(permisosMap);
       }
     } catch (error) {
-      console.error("Error al cargar permisos:", error);
+      console.error("Error al cargar permisos:");
     } finally {
       setLoading(false);
     }

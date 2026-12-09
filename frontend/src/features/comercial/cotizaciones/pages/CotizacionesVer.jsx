@@ -143,8 +143,8 @@ function CotizacionesVer() {
 
   // Cargar las últimas 5 cotizaciones al montar el componente
   useEffect(() => {
-    console.log('🔄 useEffect ejecutado - Componente montado, cargando cotizaciones...');
-    console.log('API URL:', apiUrl);
+    
+    
     setPagina(1);
     cargarCotizaciones(true);
   }, []);
@@ -166,7 +166,7 @@ function CotizacionesVer() {
       queryParams.append("offset", String(offset));
 
       const url = `${apiUrl}/api/cotizaciones/todas?${queryParams}`;
-      console.log('Realizando petición a:', url);
+      
 
       const token = localStorage.getItem("token");
       const response = await fetch(url, {
@@ -197,7 +197,7 @@ function CotizacionesVer() {
 
       setHayMas(data.length === LIMITE_POR_PAGINA);
     } catch (error) {
-      console.error("Error al cargar cotizaciones:", error);
+      console.error("Error al cargar cotizaciones:");
       setConfirmMessage("Error al cargar las cotizaciones: " + error.message);
       setShowConfirmModal(true);
       setCotizaciones([]);
@@ -267,7 +267,7 @@ function CotizacionesVer() {
       setCotizacionDetalle(data);
       setShowDetalleModal(true);
     } catch (error) {
-      console.error('Error al cargar detalle:', error);
+      console.error("Error al cargar detalle:");
       toast.error('Error al cargar los detalles de la cotización');
     }
   };
@@ -332,7 +332,7 @@ function CotizacionesVer() {
       setPagina(1);
       await cargarCotizaciones(true);
     } catch (error) {
-      console.error("Error al eliminar la cotización:", error);
+      console.error("Error al eliminar la cotización:");
       setConfirmMessage(error.message || "Ocurrió un error al eliminar la cotización");
       setShowConfirmModal(true);
     } finally {
@@ -406,7 +406,7 @@ function CotizacionesVer() {
             return false;
           }
           // Si hay otro error con la API de archivos, usar descarga tradicional
-          console.warn('Error con API de archivos, usando descarga tradicional:', fileError);
+          console.warn("Error con API de archivos, usando descarga tradicional:");
         }
       }
 
@@ -431,7 +431,7 @@ function CotizacionesVer() {
     } catch (error) {
       // Solo mostrar error si realmente hubo un problema
       if (error.message !== 'Failed to fetch') {
-        console.error('Error:', error);
+        console.error("Error:");
         setConfirmMessage('Error al descargar el PDF: ' + error.message);
         setShowConfirmModal(true);
       }
@@ -444,7 +444,7 @@ function CotizacionesVer() {
   // Vista previa en modal usando servicio centralizado
   const previewEnModal = async (id) => {
     try {
-      console.log("🔍 Iniciando vista previa para cotización ID:", id);
+      
       setPreviewUrl(null);
       setShowPreview(true);
       setPreviewLoading(true);
@@ -462,7 +462,7 @@ function CotizacionesVer() {
       setPreviewUrl(blobUrl);
 
     } catch (error) {
-      console.error('Error en vista previa:', error);
+      console.error("Error en vista previa:");
       setConfirmMessage('Error al generar la vista previa: ' + error.message);
       setShowConfirmModal(true);
       setShowPreview(false);
@@ -522,7 +522,7 @@ function CotizacionesVer() {
       document.body.removeChild(mailtoLink);
 
     } catch (error) {
-      console.error('Error:', error);
+      console.error("Error:");
       // Si falla la descarga del PDF, al menos intentar abrir el correo
       try {
         if (!numeroFormateado) {
@@ -538,7 +538,7 @@ function CotizacionesVer() {
         mailtoLink.click();
         document.body.removeChild(mailtoLink);
       } catch (mailError) {
-        console.error('Error al abrir el correo:', mailError);
+        console.error("Error al abrir el correo:");
       }
     } finally {
       setLoading(false);
@@ -720,7 +720,7 @@ function CotizacionesVer() {
       }, 2000); // El modal se oculta después de 2 segundos
 
     } catch (error) {
-      console.error('Error detallado:', error);
+      console.error("Error detallado:");
       toast.error(error.message || 'Error al enviar el correo');
     } finally {
       setLoading(false);
@@ -755,7 +755,7 @@ function CotizacionesVer() {
       setShowModal(false);
       toast.success('Correo enviado correctamente');
     } catch (error) {
-      console.error('Error:', error);
+      console.error("Error:");
       toast.error(error.message || 'Error al enviar el correo');
     } finally {
       setLoading(false);
@@ -784,7 +784,7 @@ function CotizacionesVer() {
       setPagina(1);
       await cargarCotizaciones(true);
     } catch (error) {
-      console.error('Error al aprobar la cotización:', error);
+      console.error("Error al aprobar la cotización:");
       toast.error(error.message || 'Error al aprobar la cotización');
     } finally {
       setLoading(false);
@@ -813,7 +813,7 @@ function CotizacionesVer() {
       setPagina(1);
       await cargarCotizaciones(true);
     } catch (error) {
-      console.error('Error al rechazar la cotización:', error);
+      console.error("Error al rechazar la cotización:");
       toast.error(error.message || 'Error al rechazar la cotización');
     } finally {
       setLoading(false);
@@ -857,7 +857,7 @@ function CotizacionesVer() {
     setLoadingClientes(true);
     try {
       const token = localStorage.getItem("token");
-      console.log('🔍 Cargando todos los clientes...');
+      
       
       const res = await fetch(`${apiUrl}/api/clientes`, {
         headers: {
@@ -870,8 +870,8 @@ function CotizacionesVer() {
       }
       
       const data = await res.json();
-      console.log('✅ Clientes cargados:', data.length);
-      console.log('📋 Muestra de datos:', data[0]);
+      
+      
       
       // Normalizar los datos para que tengan los campos esperados
       const clientesNormalizados = data.map(cliente => ({
@@ -884,7 +884,7 @@ function CotizacionesVer() {
       
       setClientesSugeridos(clientesNormalizados);
     } catch (e) {
-      console.error('❌ Error al cargar clientes:', e);
+      console.error("❌ Error al cargar clientes:");
       setClientesSugeridos([]);
       toast.error('Error al cargar la lista de clientes');
     } finally {
@@ -998,7 +998,7 @@ function CotizacionesVer() {
       setShowOpcionesPedidosModal(false);
       setShowPedidosRelacionadosModal(true);
     } catch (error) {
-      console.error('Error al consultar pedidos de la cotización:', error);
+      console.error("Error al consultar pedidos de la cotización:");
       toast.error(error.message || 'No se pudieron cargar los pedidos de la cotización.');
     } finally {
       setCargandoPedidosRelacionados(false);
@@ -1094,7 +1094,7 @@ function CotizacionesVer() {
       setProductosCotizacion([]);
       setSelectedProductos([]);
     } catch (error) {
-      console.error('Error al crear el pedido desde la cotización:', error);
+      console.error("Error al crear el pedido desde la cotización:");
       toast.error(error.message || 'Error al crear el pedido.');
     } finally {
       setCreandoPedido(false);

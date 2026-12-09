@@ -20,7 +20,7 @@ const MainMenu = () => {
         setLoading(false);
       })
       .catch(err => {
-        console.error('Error obteniendo módulos:', err);
+        console.error("Error obteniendo módulos:");
         setLoading(false);
       });
   }, []);
