@@ -1664,10 +1664,15 @@ function CotizacionesCrear() {
 
   const agregarEscalaFila = (filaIndex) => {
     const nuevasFilas = [...filas];
-    const escalasActuales = Array.isArray(nuevasFilas[filaIndex].escalas) ? nuevasFilas[filaIndex].escalas : [];
+    const filaActual = nuevasFilas[filaIndex];
+    const escalasActuales = Array.isArray(filaActual.escalas) ? filaActual.escalas : [];
+    const nuevaEscala = crearEscalaVacia();
+    if (filaActual.cotizador_digital && filaActual.valor_unitario) {
+      nuevaEscala.valor_unitario = filaActual.valor_unitario;
+    }
     nuevasFilas[filaIndex] = {
-      ...nuevasFilas[filaIndex],
-      escalas: [...escalasActuales, crearEscalaVacia()]
+      ...filaActual,
+      escalas: [...escalasActuales, nuevaEscala]
     };
     setFilas(nuevasFilas);
   };
