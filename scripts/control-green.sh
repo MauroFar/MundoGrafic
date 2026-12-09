@@ -113,15 +113,24 @@ function deploy_to_green() {
   info "Actualizando código en $GREEN_DIR…"
   sudo -u "$REAL_USER" git -C "$GREEN_DIR" fetch --all --prune
 
-  # Detectar si package.json cambió antes de hacer el reset
-  FRONTEND_PKG_CHANGED=$(sudo -u "$REAL_USER" git -C "$GREEN_DIR" diff HEAD origin/main --name-only 2>/dev/null | grep -Ec '^frontend/package(-lock)?\.json$' || true)
-  BACKEND_PKG_CHANGED=$(sudo -u "$REAL_USER" git -C "$GREEN_DIR" diff HEAD origin/main --name-only 2>/dev/null | grep -c "^backend/package.json$" || true)
+  # Detectar cambios de manifiesto antes de hacer el reset.
+  FRONTEND_PKG_CHANGED=$(sudo -u "$REAL_USER" git -C "$GREEN_DIR" diff HEAD origin/main --name-only 2>/dev/null | grep -Ec '^frontend/(package\.json|package-lock\.json|npm-shrinkwrap\.json)$' || true)
+  BACKEND_PKG_CHANGED=$(sudo -u "$REAL_USER" git -C "$GREEN_DIR" diff HEAD origin/main --name-only 2>/dev/null | grep -Ec '^backend/(package\.json|package-lock\.json|npm-shrinkwrap\.json)$' || true)
 
   sudo -u "$REAL_USER" git -C "$GREEN_DIR" reset --hard origin/main
 
+  if [ ! -f "$GREEN_DIR/frontend/package.json" ]; then
+    error "No se encontró frontend/package.json en $GREEN_DIR."
+    return 1
+  fi
+  if [ ! -f "$GREEN_DIR/frontend/package-lock.json" ] && [ ! -f "$GREEN_DIR/frontend/npm-shrinkwrap.json" ]; then
+    error "npm ci requiere frontend/package-lock.json o frontend/npm-shrinkwrap.json."
+    return 1
+  fi
+
   # Frontend: instalar deps solo si cambió package.json o no existe node_modules
   if [ "$FRONTEND_PKG_CHANGED" -gt 0 ] || [ ! -d "$GREEN_DIR/frontend/node_modules" ]; then
-    info "Instalando dependencias del frontend (manifiesto modificado)…"
+    info "Instalando dependencias desde frontend/…"
     sudo -u "$REAL_USER" bash -c "cd '$GREEN_DIR/frontend' && npm ci --legacy-peer-deps"
   else
     info "Sin cambios en dependencias del frontend, omitiendo npm ci."

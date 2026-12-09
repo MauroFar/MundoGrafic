@@ -50,9 +50,19 @@ run_update() {
     fi
 
     echo "📥 Obteniendo cambios de Git..."
+    PREVIOUS_HEAD=$(git rev-parse HEAD)
     git pull origin main
 
-    if git diff --name-only HEAD~1 HEAD | grep -Eq '^frontend/package(-lock)?\.json$' || [ ! -d "frontend/node_modules" ]; then
+    if [ ! -f "frontend/package.json" ]; then
+        error "No se encontró frontend/package.json."
+        exit 1
+    fi
+    if [ ! -f "frontend/package-lock.json" ] && [ ! -f "frontend/npm-shrinkwrap.json" ]; then
+        error "npm ci requiere frontend/package-lock.json o frontend/npm-shrinkwrap.json."
+        exit 1
+    fi
+
+    if git diff --name-only "$PREVIOUS_HEAD" HEAD | grep -Eq '^frontend/(package\.json|package-lock\.json|npm-shrinkwrap\.json)$' || [ ! -d "frontend/node_modules" ]; then
         echo "📦 Instalando nuevas dependencias..."
         (cd frontend && npm ci --legacy-peer-deps)
     else
