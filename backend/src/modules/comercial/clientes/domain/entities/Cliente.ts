@@ -34,7 +34,6 @@ export interface ClienteCreateInput {
   notas?: string | null;
   userId?: number | null;
 }
-
 export interface ClienteUpdateInput {
   id: number;
   nombre: string;

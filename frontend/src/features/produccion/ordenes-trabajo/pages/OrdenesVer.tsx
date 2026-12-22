@@ -257,13 +257,18 @@ const OrdenesVer: React.FC = () => {
       }
       const data = await response.json();
       setOrdenParaCertificado(data);
-      const productos = data?.detalle?.productos_digital || [];
+      const esOffset = String(data?.tipo_orden || '').toLowerCase() === 'offset';
+      const productos = esOffset
+        ? data?.detalle?.productos_offset || []
+        : data?.detalle?.productos_digital || [];
       if (productos.length > 1) {
         setProductosParaSeleccion(productos);
         setShowSeleccionProductoModal(true);
       } else {
         const producto = productos[0] || null;
-        navigate('/certificados/crear', { state: { orden: data, producto } });
+        navigate('/certificados/crear', {
+          state: { orden: data, producto, tipo_certificado: esOffset ? 'offset' : 'digital' },
+        });
       }
     } catch (error: any) {
       toast.error(error.message || 'Error al generar certificado');
@@ -272,7 +277,12 @@ const OrdenesVer: React.FC = () => {
 
   const handleConfirmarProductoParaCertificado = (index: number) => {
     const producto = productosParaSeleccion[index];
-    navigate('/certificados/crear', { state: { orden: ordenParaCertificado, producto } });
+    const tipoCertificado = String(ordenParaCertificado?.tipo_orden || '').toLowerCase() === 'offset'
+      ? 'offset'
+      : 'digital';
+    navigate('/certificados/crear', {
+      state: { orden: ordenParaCertificado, producto, tipo_certificado: tipoCertificado },
+    });
     setShowSeleccionProductoModal(false);
     setProductosParaSeleccion([]);
     setOrdenParaCertificado(null);
@@ -1163,7 +1173,7 @@ const OrdenesVer: React.FC = () => {
               {productosParaSeleccion.map((p, idx) => (
                 <div key={idx} className="flex items-center justify-between border rounded p-3">
                   <div>
-                    <div className="font-medium">{p.producto || p.descripcion || `Producto ${idx+1}`}</div>
+                    <div className="font-medium">{p.producto || p.descripcion || p.concepto || `Producto ${idx+1}`}</div>
                     <div className="text-sm text-gray-600">Cantidad: {p.cantidad || 'N/A'}</div>
                   </div>
                   <div>

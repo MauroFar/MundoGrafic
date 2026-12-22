@@ -18,6 +18,7 @@
     "test:architecture": "npm run build && node --test tests/ordenes-trabajo-architecture.test.js tests/ordenes-trabajo-route-use-cases.test.js tests/identidad-acceso-architecture.test.js tests/modules-architecture.test.js tests/orden-trabajo-http.test.js tests/module-authorization-http.test.js",
     "test:anuncios": "npm run build && node --test tests/announcement-application-service.test.js tests/announcement-routes.test.js",
     "test:costos-digitales": "npm run build && node --test tests/costos-digitales.use-cases.test.js",
+    "test:clientes": "npm run build && node --test tests/clientes.test.js",
     "test:usuario-firmas": "npm run build && node --test tests/usuario-firma-imagen-storage.test.js",
     "backup": "node backup-current-db.js",
     "validate:offset": "tsx scripts/validate_offset_fields.ts",

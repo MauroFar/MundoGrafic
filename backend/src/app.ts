@@ -71,7 +71,9 @@ export const createApp = ({ database, maintenanceFlagFile }: AppDependencies) =>
   app.use("/api", apiRoutes(database, identityAccess));
   console.log("✅ [Server] Rutas API registradas exitosamente");
 
-  app.use((err: any, _req: any, res: any, _next: any) => {
+  app.use((err: any, _req: any, res: any, next: any) => {
+    if (res.headersSent) return next(err);
+
     if (err && err.type === 'entity.too.large') {
       return res.status(413).json({
         error: 'Payload demasiado grande.',

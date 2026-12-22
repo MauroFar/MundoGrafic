@@ -7,6 +7,11 @@ import { CreateClienteUseCase } from "../../application/use-cases/CreateClienteU
 import { UpdateClienteUseCase } from "../../application/use-cases/UpdateClienteUseCase";
 import { DeleteClienteUseCase } from "../../application/use-cases/DeleteClienteUseCase";
 
+const getAuthenticatedUserId = (req: Request): number | null => {
+  const userId: unknown = req.user?.id;
+  return typeof userId === "number" && Number.isSafeInteger(userId) ? userId : null;
+};
+
 export class ClienteController {
   constructor(
     private readonly listClientesUseCase: ListClientesUseCase,
@@ -58,7 +63,7 @@ export class ClienteController {
 
   crear = async (req: Request, res: Response) => {
     try {
-      const userId = (req as any).user?.id;
+      const userId = getAuthenticatedUserId(req);
       const cliente = await this.createClienteUseCase.execute(req.body || {}, userId);
       return res.status(201).json({
         message: "Cliente creado exitosamente",
@@ -80,7 +85,7 @@ export class ClienteController {
   editar = async (req: Request, res: Response) => {
     try {
       const id = Number.parseInt(String(req.params.id), 10);
-      const userId = (req as any).user?.id;
+      const userId = getAuthenticatedUserId(req);
       const cliente = await this.updateClienteUseCase.execute(id, req.body || {}, userId);
 
       if (!cliente) {

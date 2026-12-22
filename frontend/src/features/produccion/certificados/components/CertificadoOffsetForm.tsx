@@ -1,0 +1,343 @@
+import React from "react";
+
+export type OffsetCertificateData = {
+  especificaciones: Array<{
+    variable: string;
+    minimo: string;
+    estandar: string;
+    maximo: string;
+    promedio: string;
+  }>;
+  defectos: Array<{
+    defecto: string;
+    cumple: boolean;
+    no_cumple: boolean;
+    criticas: boolean;
+    mayores: boolean;
+    menores: boolean;
+  }>;
+  determinacion: "aprobado" | "condicionado" | "rechazado" | "";
+  responsable_despacho: string;
+};
+
+const DEFECTOS_OFFSET = [
+  "VARIACIÓN DE COLOR ESTÁNDAR",
+  "MANCHAS EN IMPRESIÓN",
+  "REPISADO",
+  "ERROR Y/O MOVIMIENTO DE REGISTRO",
+  "TROQUELADO Y GRAFADO DEFECTUOSO",
+  "RESIDUOS DE CARTULINA EN PROCESO DE TROQUELADO",
+  "PROBLEMAS EN ARMADO DE CAJA",
+  "SOBRECARGA DE GOMA/PEGA",
+  "CAJAS CON RUPTURAS O HUNDIDOS",
+  "CAJAS DESCUADRADAS",
+  "CAJAS SIN BARNIZ",
+  "AUSENCIA DE CONTAMINANTES FÍSICOS",
+  "AUSENCIA DE CONTAMINANTES BIOLÓGICOS",
+  "AUSENCIA DE CONTAMINANTES QUÍMICOS",
+];
+
+export const crearDatosOffsetIniciales = (): OffsetCertificateData => ({
+  especificaciones: [
+    { variable: "GRAMAJE DEL MATERIAL", minimo: "", estandar: "", maximo: "", promedio: "" },
+    { variable: "CALIBRE", minimo: "", estandar: "", maximo: "", promedio: "" },
+    { variable: "CARGA DE COLOR", minimo: "-5", estandar: "0", maximo: "5", promedio: "" },
+  ],
+  defectos: DEFECTOS_OFFSET.map((defecto) => ({
+    defecto,
+    cumple: false,
+    no_cumple: false,
+    criticas: false,
+    mayores: false,
+    menores: false,
+  })),
+  determinacion: "",
+  responsable_despacho: "",
+});
+
+type Props = {
+  form: Record<string, any>;
+  datos: OffsetCertificateData;
+  onChange: (field: string, value: string) => void;
+  onDatosChange: (datos: OffsetCertificateData) => void;
+  pdfMode: boolean;
+  pdfRef: React.RefObject<HTMLDivElement | null>;
+};
+
+const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatosChange, pdfMode, pdfRef }) => {
+  const apiUrl = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+  const actualizarEspecificacion = (index: number, field: string, value: string) => {
+    const especificaciones = datos.especificaciones.map((row, rowIndex) =>
+      rowIndex === index ? { ...row, [field]: value } : row,
+    );
+    onDatosChange({ ...datos, especificaciones });
+  };
+
+  const actualizarDefecto = (index: number, field: string, value: boolean) => {
+    const defectos = datos.defectos.map((row, rowIndex) =>
+      rowIndex === index ? { ...row, [field]: value } : row,
+    );
+    onDatosChange({ ...datos, defectos });
+  };
+
+  const fieldClass = "w-full min-w-0 bg-transparent px-2 py-1 text-sm outline-none focus:bg-blue-50";
+  const formatDate = (value: string) => {
+    if (!value) return "";
+    const [year, month, day] = value.split("-");
+    return year && month && day ? `${day}/${month}/${year}` : value;
+  };
+  const field = (label: string, key: string, type = "text") => (
+    <label className="flex min-w-0 flex-col border-b border-r border-gray-500 last:border-r-0">
+      <span className="bg-gray-50 px-2 py-1 text-[10px] font-bold uppercase text-gray-700">{label}</span>
+      {pdfMode ? (
+        <span className="min-h-7 px-2 py-1 text-sm">{type === "date" ? formatDate(form[key] || "") : form[key] || ""}</span>
+      ) : (
+        <input className={fieldClass} type={type} value={form[key] || ""} onChange={(event) => onChange(key, event.target.value)} />
+      )}
+    </label>
+  );
+
+  return (
+    <div
+      id="offset-certificate-export"
+      ref={pdfRef}
+      className={`mx-auto text-gray-900 ${pdfMode ? "w-[190mm] max-w-none space-y-1 bg-white text-[10px]" : "max-w-5xl space-y-3"}`}
+      style={pdfMode ? { width: "190mm", padding: "2mm" } : undefined}
+    >
+      <div className="offset-header overflow-hidden border border-gray-500 bg-white">
+        <div className="grid grid-cols-[150px_1fr_170px]">
+          <div className="row-span-3 flex items-center justify-center gap-1 border-r border-gray-500 p-2">
+            <img crossOrigin="anonymous" src={`${apiUrl}/images/icons/logo_jcp.png`} alt="Corporación MundoGrafic y Juan Carlos Panchi" className="w-full max-h-12 object-contain" />
+          </div>
+          <div className="border-b border-gray-500 px-2 py-1 text-center text-[10px] font-bold uppercase">
+            CORPORACION MUNDOGRAFIC Y JUAN CARLOS PANCHI
+          </div>
+          <div className="grid grid-cols-[55px_1fr] border-b border-gray-500 text-[10px]">
+            <span className="border-r border-gray-500 px-2 py-1">Código</span><strong className="px-2 py-1">MDG-GSD-05</strong>
+          </div>
+          <div className="border-b border-gray-500 px-2 py-1 text-center text-[10px] font-bold uppercase">
+            SISTEMA DE GESTION DE LA INOCUIDAD ALIMENTARIA
+          </div>
+          <div className="grid grid-cols-[55px_1fr] border-b border-gray-500 text-[10px]">
+            <span className="border-r border-gray-500 px-2 py-1">Versión</span><strong className="px-2 py-1">1</strong>
+          </div>
+          <div className="px-2 py-1 text-center text-[10px] font-bold uppercase">CERTIFICADO DE CALIDAD</div>
+          <div className="grid grid-cols-[55px_1fr] text-[10px]">
+            <span className="border-r border-gray-500 px-2 py-1">Pág.</span><strong className="px-2 py-1">1</strong>
+          </div>
+        </div>
+      </div>
+
+    <section className="offset-product overflow-hidden border border-black bg-white text-[10px] text-black">
+  <table className="w-full border-collapse table-fixed">
+    <thead>
+      <tr>
+        <th
+          colSpan={4}
+          className="border-b border-black bg-gray-100 py-1 text-center font-bold uppercase italic"
+        >
+          Identificación del producto
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {/* Fila 1: Nombre del producto (valor al frente) + Lote del producto (título) */}
+      <tr>
+        <td className="w-[22%] border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
+          Nombre del producto
+        </td>
+        <td className="w-[53%] border-r border-b border-black px-2 py-1">
+          {form.referencia}
+        </td>
+        <td
+          colSpan={2}
+          className="w-[25%] border-b border-black px-2 py-1 text-center font-bold uppercase"
+        >
+          Lote del producto
+        </td>
+      </tr>
+
+      {/* Fila 2: Código + Valor de Lote (ocupa 3 filas de alto como en la imagen) */}
+      <tr>
+        <td className="border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
+          Código
+        </td>
+        <td className="border-r border-b border-black px-2 py-1">
+          {form.codigo}
+        </td>
+        <td
+          colSpan={2}
+          rowSpan={3}
+          className="border-b border-black px-2 py-1 align-middle text-center"
+        >
+          {form.lote}
+        </td>
+      </tr>
+
+      {/* Fila 3: Fecha de elaboración */}
+      <tr>
+        <td className="border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
+          Fecha de elaboración
+        </td>
+        <td className="border-r border-b border-black px-2 py-1">
+          {formatDate(form.fecha_elaboracion || "")}
+        </td>
+      </tr>
+
+      {/* Fila 4: Fecha de caducidad */}
+      <tr>
+        <td className="border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
+          Fecha de caducidad
+        </td>
+        <td className="border-r border-b border-black px-2 py-1">
+          {formatDate(form.fecha_caducidad || "")}
+        </td>
+      </tr>
+
+      {/* Fila 5: Cantidad solicitada + Cantidad enviada */}
+      <tr>
+        <td className="border-r border-black px-2 py-1 text-center font-bold uppercase">
+          Cantidad solicitada
+        </td>
+        <td className="border-r border-black px-2 py-1">
+          {form.cantidad}
+        </td>
+        <td className="border-r border-black px-2 py-1 text-center font-bold uppercase">
+          Cantidad enviada
+        </td>
+        <td className="px-2 py-1">
+          {form.cantidad_despachada}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+      <section className="offset-specs overflow-x-auto bg-white text-[10px]" >
+        <table className="w-full border-collapse border-l border-t border-black">
+          <thead>
+            <tr><th colSpan={5} className="border-r border-b border-black py-1 italic">ESPECIFICACIONES DE MATERIAL Y PROCESO</th></tr>
+            <tr>
+              <th rowSpan={2} className="border-r border-b border-black p-1">VARIABLE</th>
+              <th colSpan={3} className="border-r border-b border-black p-1">ESPECIFICACIONES</th>
+              <th rowSpan={2} className="border-r border-b border-black p-1">PROMEDIO</th>
+            </tr>
+            <tr>{["MÍNIMO", "ESTÁNDAR", "MÁXIMO"].map((item) => <th key={item} className="border-r border-b border-black p-1">{item}</th>)}</tr>
+          </thead>
+          <tbody>
+            {datos.especificaciones.map((row, index) => (
+              <tr key={row.variable}>
+                <th className="border-r border-b border-black p-1 text-left font-normal">{row.variable}</th>
+                {(["minimo", "estandar", "maximo", "promedio"] as const).map((fieldName) => (
+                  <td key={fieldName} className="border-r border-b border-black p-0">
+                    {pdfMode ? (
+                      <span className="block min-h-7 px-1 py-1 text-center">{row[fieldName]}</span>
+                    ) : (
+                      <input aria-label={`${row.variable} ${fieldName}`} className={`${fieldClass} text-center`} value={row[fieldName]} onChange={(event) => actualizarEspecificacion(index, fieldName, event.target.value)} />
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="offset-defects overflow-x-auto bg-white text-[10px]">
+        <table className="w-full border-collapse border-l border-t border-black">
+          <thead>
+            <tr>
+              <th colSpan={6} className="border-r border-b border-black py-1 font-bold italic">
+                ANÁLISIS TÉCNICO
+              </th>
+            </tr>
+            <tr>
+              <th colSpan={6} className="border-r border-b border-black py-1 font-bold italic">
+                POSIBLES DEFECTOS A ENCONTRAR
+              </th>
+            </tr>
+            <tr>
+              <th rowSpan={2} className="w-[48%] border-r border-b border-black p-1">DEFECTO</th>
+              <th colSpan={2} className="border-r border-b border-black p-1">PARÁMETRO</th>
+              <th colSpan={3} className="border-r border-b border-black p-1">DEFECTOS DETECTADOS</th>
+            </tr>
+            <tr>
+              {["CUMPLE", "NO CUMPLE", "CRÍTICAS", "MAYORES", "MENORES"].map((item) => (
+                <th key={item} className="border-r border-b border-black p-1">{item}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {datos.defectos.map((row, index) => (
+              <tr key={row.defecto}>
+                <td className="border-r border-b border-black px-1 py-0.5">{row.defecto}</td>
+                {(["cumple", "no_cumple", "criticas", "mayores", "menores"] as const).map((fieldName) => (
+                  <td key={fieldName} className="border-r border-b border-black text-center">
+                    {pdfMode ? (
+                      row[fieldName] ? "X" : ""
+                    ) : (
+                      <input
+                        type="checkbox"
+                        aria-label={`${row.defecto} ${fieldName}`}
+                        checked={row[fieldName]}
+                        onChange={(event) => actualizarDefecto(index, fieldName, event.target.checked)}
+                      />
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={3} className="border-r border-b border-black px-1 text-right font-bold">TOTAL</td>
+              <td colSpan={3} className="border-r border-b border-black" />
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section className="offset-decision overflow-hidden border border-black bg-white text-[10px]">
+        <h2 className="border-b border-black py-1 text-center text-[11px] font-bold uppercase italic">Determinación técnica</h2>
+        <div className="grid grid-cols-3">
+          {([
+            ["aprobado", "APROBADO"],
+            ["condicionado", "APROBADO CON CONDICIÓN"],
+            ["rechazado", "RECHAZADO"],
+          ] as const).map(([value, label]) => (
+            <label key={value} className="flex cursor-pointer items-center justify-center gap-2 border-r last:border-r-0 border-black p-2 text-xs">
+              {pdfMode ? (
+                <span>{datos.determinacion === value ? "[X]" : "[ ]"} {label}</span>
+              ) : (
+                <>
+                  <input type="radio" name="determinacion-offset" checked={datos.determinacion === value} onChange={() => onDatosChange({ ...datos, determinacion: value })} />
+                  {label}
+                </>
+              )}
+            </label>
+          ))}
+        </div>
+      </section>
+
+     <section className="offset-responsibility overflow-hidden border border-black bg-white">
+  <h2 className="border-b border-black py-1 text-center text-[11px] font-bold uppercase italic">
+    Responsabilidad
+  </h2>
+  <div className="grid grid-cols-2 text-xs">
+    <div className="p-1">
+      <strong>Emitido por:</strong><br />
+      Corporación Mundografic y Juan Carlos Panchi
+      <p className="mt-2">
+        <strong>Firma de responsable de despacho</strong>
+      </p>
+      <div className="mt-1 h-7 border-b border-black" />
+    </div>
+    <div className="m-2 flex items-center border border-black p-1 text-center italic">
+      * El presente instrumento complementa el programa de controles preventivos y de aseguramiento de la calidad de CORPORACION MUNDOGRAFIC Y JUAN CARLOS PANCHI
+    </div>
+  </div>
+</section>
+      <p className="text-center text-[11px] font-bold italic">*Prohibida la reproducción parcial o total del documento. Sin autorización de quien lo emite*</p>
+    </div>
+  );
+};
+
+export default CertificadoOffsetForm;

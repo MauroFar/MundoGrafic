@@ -3,6 +3,10 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import Logo from '../../../../shared/components/Logo';
 import { FaTimes, FaFileAlt } from 'react-icons/fa';
+import CertificadoOffsetForm, {
+  crearDatosOffsetIniciales,
+  type OffsetCertificateData,
+} from '../components/CertificadoOffsetForm';
 
 const getLocalDateString = (date: Date) => {
   const year = date.getFullYear();
@@ -16,8 +20,14 @@ const CertificadoForm: React.FC = () => {
   const { id } = useParams();
   const location = useLocation();
   const esVista = !!id && id !== 'crear' && id !== 'nuevo';
+  const initialState = (location.state || {}) as any;
+  const tipoInicial = initialState.tipo_certificado === 'offset' || initialState.orden?.tipo_orden === 'offset'
+    ? 'offset'
+    : 'digital';
 
   const [form, setForm] = useState<any>({
+    tipo_certificado: tipoInicial,
+    datos_offset: crearDatosOffsetIniciales(),
     numero_certificado: esVista ? '' : null,
     fecha_elaboracion: getLocalDateString(new Date()),
     fecha_caducidad: '',
@@ -54,6 +64,8 @@ const CertificadoForm: React.FC = () => {
   const [showPreview, setShowPreview] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [offsetPdfMode, setOffsetPdfMode] = useState(false);
+  const offsetDocumentRef = useRef<HTMLDivElement>(null);
   const referenciaRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Editable combo component (input + dropdown) reused here
@@ -141,7 +153,7 @@ const CertificadoForm: React.FC = () => {
   useEffect(() => {
     // Si no es vista (crear nuevo), solicitar al backend el número sugerido
     const fetchNextNumber = async () => {
-      if (esVista) return;
+      if (esVista || tipoInicial === 'offset') return;
       try {
         const apiUrl = import.meta.env.VITE_API_URL;
         const token = localStorage.getItem('token');
@@ -334,6 +346,7 @@ const CertificadoForm: React.FC = () => {
   useEffect(() => {
     // cargar catálogo de caracteristicas
     const loadCatalog = async () => {
+      if (tipoInicial === 'offset') return;
       try {
         const apiUrl = import.meta.env.VITE_API_URL;
         const token = localStorage.getItem('token');
@@ -524,15 +537,17 @@ const CertificadoForm: React.FC = () => {
 
         return {
           ...f,
+          tipo_certificado: state.tipo_certificado || (orden.tipo_orden === 'offset' ? 'offset' : 'digital'),
           numero_certificado: f.numero_certificado || null,
           numero_orden: orden.numero_orden || orden.numero_orden || '',
           orden_trabajo_id: orden.id || orden.id || null,
           cliente: orden.nombre_cliente || f.cliente,
-          referencia: producto.producto || producto.descripcion || f.referencia,
+          referencia: producto.producto || producto.descripcion || producto.concepto || f.referencia,
           material: (orden.detalle && (orden.detalle.material || orden.detalle.proveedor_material)) || producto.material || f.material,
           descripcion: (orden.detalle && (orden.detalle.terminado_etiqueta || producto.terminado_etiqueta)) || f.descripcion,
           cantidad: producto.cantidad || f.cantidad,
-          codigo: producto.cod_cliente || f.codigo,
+          cantidad_despachada: orden.detalle?.terminados_cantidad_final || f.cantidad_despachada,
+          codigo: producto.cod_cliente || producto.codigo_producto || orden.detalle?.codigo_producto || f.codigo,
           lote: (orden.detalle && (orden.detalle.lote_produccion || orden.detalle.lote_produccion)) || producto.lote || f.lote,
           orden_compra: orden.orden_compra || f.orden_compra,
           caracteristicas,
@@ -936,6 +951,77 @@ const CertificadoForm: React.FC = () => {
     });
   };
 
+  const actualizarDatosOffset = (datos: OffsetCertificateData) => {
+    setForm((current: any) => ({ ...current, datos_offset: datos }));
+  };
+
+  const generarPdfOffset = async () => {
+    if (!offsetDocumentRef.current) {
+      toast.error('No se pudo preparar la vista previa del certificado.');
+      return;
+    }
+
+    setSaving(true);
+    setOffsetPdfMode(true);
+    setPreviewUrl(null);
+    setShowPreview(true);
+    setPreviewLoading(true);
+    try {
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      const { default: html2pdf } = await import('html2pdf.js');
+      const pdfDataUrl = await html2pdf()
+        .set({
+          margin: 8,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            onclone: (clonedDocument: Document) => {
+              const compatibleStyles = clonedDocument.createElement('style');
+              compatibleStyles.textContent = `
+                #offset-certificate-export {
+                  color: #111111 !important;
+                  background: #ffffff !important;
+                }
+                #offset-certificate-export * {
+                  color: #111111 !important;
+                  background-color: transparent !important;
+                  border-color: #444444 !important;
+                  outline-color: #444444 !important;
+                  text-decoration-color: #111111 !important;
+                  column-rule-color: #444444 !important;
+                  box-shadow: none !important;
+                  text-shadow: none !important;
+                }
+                #offset-certificate-export .bg-gray-50 {
+                  background-color: #f3f4f6 !important;
+                }
+              `;
+              clonedDocument.head.appendChild(compatibleStyles);
+            },
+          },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'] },
+        })
+        .from(offsetDocumentRef.current)
+        .outputPdf('datauristring');
+      if (typeof pdfDataUrl !== 'string' || !pdfDataUrl.startsWith('data:application/pdf')) {
+        throw new Error('La vista previa generada no es un PDF válido.');
+      }
+      setPreviewUrl(pdfDataUrl);
+    } catch (error) {
+      console.error('Error al generar vista previa del certificado Offset:', error);
+      const detail = error instanceof Error ? error.message : 'Error desconocido.';
+      toast.error(`No se pudo generar la vista previa del certificado Offset. ${detail}`);
+      setShowPreview(false);
+    } finally {
+      setOffsetPdfMode(false);
+      setSaving(false);
+      setPreviewLoading(false);
+    }
+  };
+
   const actualizarCaracteristica = (index: number, campo: string, valor: any) => {
     setForm((f:any) => {
       const c = Array.isArray(f?.caracteristicas) ? [...f.caracteristicas] : [];
@@ -974,22 +1060,35 @@ const CertificadoForm: React.FC = () => {
             <div className="flex items-center gap-4">
               <div className="w-20"><Logo/></div>
               <div>
-                <h1 className="text-xl font-bold">{esVista ? 'Ver Certificado' : 'Crear Certificado de Análisis de Calidad'}</h1>
-                <div className="text-sm text-gray-600">Certificado N.: <span className="font-medium">{form.numero_certificado}</span></div>
+                <h1 className="text-xl font-bold">
+                  {esVista ? 'Ver Certificado' : form.tipo_certificado === 'offset' ? 'Crear Certificado de Calidad Offset' : 'Crear Certificado de Análisis de Calidad'}
+                </h1>
+                {form.tipo_certificado !== 'offset' && (
+                  <div className="text-sm text-gray-600">Certificado N.: <span className="font-medium">{form.numero_certificado}</span></div>
+                )}
               </div>
             </div>
             <div>
               <div className="flex items-center">
               <button className="px-4 py-2 bg-gray-400 text-white rounded mr-2" onClick={() => navigate('/certificados')}>Volver</button>
               {!esVista && (
-                <button
-                  className={`px-4 py-2 ${saving ? 'bg-gray-400' : 'bg-green-600'} text-white rounded`}
-                  onClick={guardarCertificado}
-                  disabled={saving}
-                >
-                  {saving ? 'Guardando...' : 'Guardar'}
-                </button>
-                
+                form.tipo_certificado === 'offset' ? (
+                  <button
+                    className={`px-4 py-2 ${saving ? 'bg-gray-400' : 'bg-green-600'} text-white rounded`}
+                    onClick={generarPdfOffset}
+                    disabled={saving}
+                  >
+                    {saving ? 'Generando vista previa...' : 'Ver PDF / Imprimir'}
+                  </button>
+                ) : (
+                  <button
+                    className={`px-4 py-2 ${saving ? 'bg-gray-400' : 'bg-green-600'} text-white rounded`}
+                    onClick={guardarCertificado}
+                    disabled={saving}
+                  >
+                    {saving ? 'Guardando...' : 'Guardar'}
+                  </button>
+                )
               )}
               </div>
               {esVista && (
@@ -1068,43 +1167,53 @@ const CertificadoForm: React.FC = () => {
                       </div>
                     </div>
                   )}
-                  {/* Preview Modal (embed PDF) */}
-                  {showPreview && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                      <div className="bg-white rounded-lg p-4 w-11/12 h-5/6 flex flex-col">
-                        <div className="flex justify-between items-center mb-4">
-                          <h2 className="text-xl font-bold">Vista Previa del PDF</h2>
-                          <button
-                            onClick={() => cerrarPreview()}
-                            className="text-gray-500 hover:text-gray-700 text-2xl"
-                          >
-                            ×
-                          </button>
-                        </div>
-                        <div className="flex-1 overflow-hidden">
-                          {previewLoading ? (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <div className="text-center">
-                                <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                                <p className="text-gray-600">Generando vista previa...</p>
-                              </div>
-                            </div>
-                          ) : (
-                            previewUrl ? (
-                              <embed src={previewUrl} type="application/pdf" className="w-full h-full" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-gray-600">No hay PDF para mostrar.</div>
-                            )
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </div>
           </div>
 
+          {showPreview && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+              <div className="bg-white rounded-lg p-4 w-11/12 h-5/6 flex flex-col">
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-xl font-bold">Vista Previa del PDF</h2>
+                  <button
+                    onClick={() => cerrarPreview()}
+                    className="text-gray-500 hover:text-gray-700 text-2xl"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="flex-1 overflow-hidden">
+                  {previewLoading ? (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <div className="text-center">
+                        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                        <p className="text-gray-600">Generando vista previa...</p>
+                      </div>
+                    </div>
+                  ) : (
+                    previewUrl ? (
+                      <embed src={previewUrl} type="application/pdf" className="w-full h-full" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-gray-600">No hay PDF para mostrar.</div>
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {form.tipo_certificado === 'offset' ? (
+            <CertificadoOffsetForm
+              form={form}
+              datos={form.datos_offset || crearDatosOffsetIniciales()}
+              onChange={actualizar}
+              onDatosChange={actualizarDatosOffset}
+              pdfMode={offsetPdfMode}
+              pdfRef={offsetDocumentRef}
+            />
+          ) : (
           <div className="flex gap-6">
             <div className="w-2/3 border-r pr-6">
               <div className="text-sm text-gray-700 mb-2">CERTIFICADO DE ANALISIS DE CALIDAD</div>
@@ -1267,6 +1376,7 @@ const CertificadoForm: React.FC = () => {
 
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>

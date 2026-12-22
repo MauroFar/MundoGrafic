@@ -1,13 +1,56 @@
 import type { Database } from "../../../../../../db/database";
+import type { QueryResultRow } from "pg";
 import type {
   ClienteBuscarItem,
   ClienteCreateInput,
   ClienteListado,
   ClienteUpdateInput,
 } from "../../../domain/entities/Cliente";
+import { ClienteEmailConflictError } from "../../../domain/errors/ClienteEmailConflictError";
 import type { ClienteRepository } from "../../../domain/repositories/ClienteRepository";
 
-import { AppError } from "../../../../../../shared/errors/AppError";
+interface ClienteListadoRow extends QueryResultRow {
+  id: number;
+  codigo_cliente: string | null;
+  nombre: string;
+  empresa: string;
+  email: string | null;
+  telefono: string | null;
+  direccion: string | null;
+  ruc_cedula: string | null;
+  estado: string | null;
+  notas: string | null;
+  fecha_registro: Date | string | null;
+  created_at: Date | string | null;
+  created_by_nombre: string | null;
+  updated_by_nombre: string | null;
+  updated_at: Date | string | null;
+}
+
+interface ClienteSearchRow extends QueryResultRow, ClienteBuscarItem {}
+
+interface ClienteEmailExistsRow extends QueryResultRow {
+  exists: boolean;
+}
+
+interface ClienteCreateRow extends QueryResultRow {
+  id: number;
+}
+
+interface ClienteUpdateRow extends QueryResultRow {
+  id: number;
+  nombre_cliente: string;
+  email_cliente: string | null;
+}
+
+interface ClienteIdRow extends QueryResultRow {
+  id: number;
+}
+
+interface ClienteDeletedRow extends QueryResultRow {
+  id: number;
+  nombre_cliente: string;
+}
 
 const CLIENTES_BASE_SELECT = `
   SELECT
@@ -37,12 +80,12 @@ export class PgClienteRepository implements ClienteRepository {
   constructor(private readonly client: Database) {}
 
   async findAll(): Promise<ClienteListado[]> {
-    const result = await this.client.query(`${CLIENTES_BASE_SELECT} ORDER BY c.id ASC`);
-    return result.rows.map((cliente: any) => this.formatCliente(cliente));
+    const result = await this.client.query<ClienteListadoRow>(`${CLIENTES_BASE_SELECT} ORDER BY c.id ASC`);
+    return result.rows.map((cliente) => this.formatCliente(cliente));
   }
 
   async search(query: string): Promise<ClienteBuscarItem[]> {
-    const result = await this.client.query(
+    const result = await this.client.query<ClienteSearchRow>(
       `
       SELECT id, nombre_cliente, empresa_cliente, email_cliente
       FROM clientes
@@ -57,77 +100,80 @@ export class PgClienteRepository implements ClienteRepository {
   }
 
   async findById(id: number): Promise<ClienteListado | null> {
-    const result = await this.client.query(`${CLIENTES_BASE_SELECT} WHERE c.id = $1`, [id]);
+    const result = await this.client.query<ClienteListadoRow>(`${CLIENTES_BASE_SELECT} WHERE c.id = $1`, [id]);
     if (result.rows.length === 0) return null;
     return this.formatCliente(result.rows[0]);
   }
 
-  async create(input: ClienteCreateInput): Promise<{ id: number; codigo_cliente: string; nombre_cliente: string; email_cliente: string | null }> {
-    const email = this.normalizeOptionalString(input.email);
-    const ruc_cedula = this.normalizeOptionalString(input.ruc_cedula);
-
-    if (email) {
-      const duplicateByEmail = await this.client.query(
-        "SELECT id FROM clientes WHERE lower(NULLIF(trim(email_cliente), '')) = lower($1) LIMIT 1",
-        [email],
-      );
-      if (duplicateByEmail.rows.length > 0) {
-        throw new AppError("Ya existe un cliente con ese email", 409);
-      }
-    }
-
-    if (ruc_cedula && ruc_cedula.toUpperCase() !== "N/A") {
-      const duplicateByRuc = await this.client.query(
-        "SELECT id FROM clientes WHERE lower(NULLIF(trim(ruc_cedula_cliente), '')) = lower($1) LIMIT 1",
-        [ruc_cedula],
-      );
-      if (duplicateByRuc.rows.length > 0) {
-        throw new AppError("Ya existe un cliente con ese RUC/Cédula", 409);
-      }
-    }
-
-    const insertResult = await this.client.query(
+  async findDuplicateEmail(email: string | null, excludeId?: number): Promise<boolean> {
+    const normalizedEmail = this.normalizeOptionalString(email);
+    const result = await this.client.query<ClienteEmailExistsRow>(
       `
-      INSERT INTO clientes (
-        nombre_cliente,
-        empresa_cliente,
-        direccion_cliente,
-        telefono_cliente,
-        email_cliente,
-        ruc_cedula_cliente,
-        estado_cliente,
-        notas_cliente,
-        fecha_registro,
-        created_at,
-        created_by
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW(), $9)
-      RETURNING id
+      SELECT EXISTS (
+        SELECT 1
+        FROM clientes c
+        WHERE $1::text IS NOT NULL
+          AND lower(NULLIF(btrim(c.email_cliente), '')) = lower($1)
+          AND ($2::integer IS NULL OR c.id <> $2)
+      ) AS exists
       `,
-      [
-        input.nombre,
-        this.normalizeOptionalString(input.empresa),
-        this.normalizeOptionalString(input.direccion),
-        this.normalizeOptionalString(input.telefono),
-        email,
-        ruc_cedula,
-        input.estado || "activo",
-        this.normalizeOptionalString(input.notas),
-        input.userId || null,
-      ],
+      [normalizedEmail, excludeId ?? null],
     );
 
-    const clienteId = insertResult.rows[0].id;
-    const codigoCliente = `CL${String(clienteId).padStart(5, "0")}`;
+    return Boolean(result.rows[0]?.exists);
+  }
 
-    await this.client.query("UPDATE clientes SET codigo_cliente = $1 WHERE id = $2", [codigoCliente, clienteId]);
+  async create(input: ClienteCreateInput): Promise<{ id: number; codigo_cliente: string; nombre_cliente: string; email_cliente: string | null }> {
+    try {
+      return await this.client.transaction(async () => {
+        const email = this.normalizeOptionalString(input.email);
+        const ruc_cedula = this.normalizeOptionalString(input.ruc_cedula);
+        const insertResult = await this.client.query<ClienteCreateRow>(
+          `
+          INSERT INTO clientes (
+            nombre_cliente,
+            empresa_cliente,
+            direccion_cliente,
+            telefono_cliente,
+            email_cliente,
+            ruc_cedula_cliente,
+            estado_cliente,
+            notas_cliente,
+            fecha_registro,
+            created_at,
+            created_by
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW(), $9)
+          RETURNING id
+          `,
+          [
+            input.nombre,
+            this.normalizeOptionalString(input.empresa),
+            this.normalizeOptionalString(input.direccion),
+            this.normalizeOptionalString(input.telefono),
+            email,
+            ruc_cedula,
+            input.estado || "activo",
+            this.normalizeOptionalString(input.notas),
+            input.userId || null,
+          ],
+        );
 
-    return {
-      id: clienteId,
-      codigo_cliente: codigoCliente,
-      nombre_cliente: input.nombre,
-      email_cliente: email,
-    };
+        const clienteId = insertResult.rows[0].id;
+        const codigoCliente = `CL${String(clienteId).padStart(5, "0")}`;
+
+        await this.client.query("UPDATE clientes SET codigo_cliente = $1 WHERE id = $2", [codigoCliente, clienteId]);
+
+        return {
+          id: clienteId,
+          codigo_cliente: codigoCliente,
+          nombre_cliente: input.nombre,
+          email_cliente: email,
+        };
+      });
+    } catch (error) {
+      this.throwEmailConflict(error);
+    }
   }
 
   async update(input: ClienteUpdateInput): Promise<{ id: number; nombre_cliente: string; email_cliente: string | null } | null> {
@@ -135,28 +181,7 @@ export class PgClienteRepository implements ClienteRepository {
     const ruc_cedula = this.normalizeOptionalString(input.ruc_cedula);
 
     try {
-      if (email || (ruc_cedula && ruc_cedula.toUpperCase() !== "N/A")) {
-        const normalizedEmail = email ? email.toLowerCase() : null;
-        const normalizedRuc = ruc_cedula && ruc_cedula.toUpperCase() !== "N/A" ? ruc_cedula.toLowerCase() : null;
-
-        const checkResult = await this.client.query(
-          `
-          SELECT id FROM clientes
-          WHERE (
-            (lower(NULLIF(trim(email_cliente), '')) = lower($1) AND $1 IS NOT NULL)
-            OR
-            (lower(NULLIF(trim(ruc_cedula_cliente), '')) = lower($2) AND $2 IS NOT NULL)
-          ) AND id != $3
-          `,
-          [normalizedEmail, normalizedRuc, input.id],
-        );
-
-        if (checkResult.rows.length > 0) {
-          throw new AppError("Ya existe otro cliente con ese email o RUC/Cédula", 409);
-        }
-      }
-
-      const result = await this.client.query(
+      const result = await this.client.query<ClienteUpdateRow>(
         `
         UPDATE clientes
         SET
@@ -189,19 +214,37 @@ export class PgClienteRepository implements ClienteRepository {
 
       return result.rows[0] ?? null;
     } catch (error) {
-      console.error("❌ Error en PgClienteRepository.update:", error);
-      throw error;
+      this.throwEmailConflict(error);
     }
   }
 
-  private normalizeOptionalString(value: unknown): string | null {
+  private normalizeOptionalString(value: string | null | undefined): string | null {
     if (value === null || value === undefined) return null;
-    const normalized = String(value).trim();
+    const normalized = value.trim();
     return normalized === "" ? null : normalized;
   }
 
+  private throwEmailConflict(error: unknown): never {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "23505" &&
+      "constraint" in error
+    ) {
+      if (error.constraint === "ux_clientes_email_normalized") {
+        throw new ClienteEmailConflictError();
+      }
+    }
+
+    throw error;
+  }
+
   async hasRelatedDocuments(id: number): Promise<boolean> {
-    const tableCheck = await this.client.query(
+    const tableCheck = await this.client.query<{
+      cotizaciones_table_exists: boolean;
+      ordenes_table_exists: boolean;
+    } & QueryResultRow>(
       `
       SELECT
         EXISTS (
@@ -224,7 +267,7 @@ export class PgClienteRepository implements ClienteRepository {
     let ordenes = 0;
 
     if (cotizacionesTableExists) {
-      const cotizacionesResult = await this.client.query(
+      const cotizacionesResult = await this.client.query<{ count: number } & QueryResultRow>(
         `SELECT COUNT(*)::int AS count FROM cotizaciones WHERE cliente_id = $1`,
         [id],
       );
@@ -232,7 +275,7 @@ export class PgClienteRepository implements ClienteRepository {
     }
 
     if (ordenesTableExists) {
-      const ordenesResult = await this.client.query(
+      const ordenesResult = await this.client.query<{ count: number } & QueryResultRow>(
         `SELECT COUNT(*)::int AS count FROM ordenes_trabajo WHERE cliente_id = $1`,
         [id],
       );
@@ -243,7 +286,7 @@ export class PgClienteRepository implements ClienteRepository {
   }
 
   async delete(id: number): Promise<{ id: number; nombre_cliente: string } | null> {
-    const result = await this.client.query(
+    const result = await this.client.query<ClienteDeletedRow>(
       `
       DELETE FROM clientes
       WHERE id = $1
@@ -255,7 +298,7 @@ export class PgClienteRepository implements ClienteRepository {
     return result.rows[0] ?? null;
   }
 
-  private formatCliente(cliente: any): ClienteListado {
+  private formatCliente(cliente: ClienteListadoRow): ClienteListado {
     return {
       id: cliente.id,
       codigo: cliente.codigo_cliente,
@@ -267,11 +310,16 @@ export class PgClienteRepository implements ClienteRepository {
       ruc_cedula: cliente.ruc_cedula || "N/A",
       estado: cliente.estado || "activo",
       notas: cliente.notas || "",
-      fechaRegistro: cliente.fecha_registro || cliente.created_at,
+      fechaRegistro: this.formatDate(cliente.fecha_registro || cliente.created_at),
       createdBy: cliente.created_by_nombre || "Sistema",
-      createdAt: cliente.created_at || cliente.fecha_registro,
+      createdAt: this.formatDate(cliente.created_at || cliente.fecha_registro),
       updatedBy: cliente.updated_by_nombre || null,
-      updatedAt: cliente.updated_at || null,
+      updatedAt: cliente.updated_at ? this.formatDate(cliente.updated_at) : null,
     };
+  }
+
+  private formatDate(value: Date | string | null): string {
+    if (value instanceof Date) return value.toISOString();
+    return value ?? "";
   }
 }

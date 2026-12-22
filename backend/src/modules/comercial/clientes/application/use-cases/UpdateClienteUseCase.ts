@@ -1,6 +1,8 @@
 import { AppError } from "../../../../../shared/errors/AppError";
 import type { ClienteUpdateInput } from "../../domain/entities/Cliente";
+import { ClienteEmailConflictError } from "../../domain/errors/ClienteEmailConflictError";
 import type { ClienteRepository } from "../../domain/repositories/ClienteRepository";
+import { normalizeClienteOptionalString } from "../normalizeClienteOptionalString";
 
 export class UpdateClienteUseCase {
   constructor(private readonly clienteRepository: ClienteRepository) {}
@@ -20,14 +22,14 @@ export class UpdateClienteUseCase {
     }
 
     const normalizedInput = {
-      nombre: input?.nombre !== undefined ? String(input.nombre).trim() || null : currentClient.nombre,
-      empresa: input?.empresa !== undefined ? String(input.empresa).trim() || null : currentClient.empresa,
-      direccion: input?.direccion !== undefined ? String(input.direccion).trim() || null : currentClient.direccion,
-      telefono: input?.telefono !== undefined ? String(input.telefono).trim() || null : currentClient.telefono,
-      email: input?.email !== undefined ? String(input.email).trim() || null : currentClient.email,
-      ruc_cedula: input?.ruc_cedula !== undefined ? String(input.ruc_cedula).trim() || null : currentClient.ruc_cedula,
+      nombre: input?.nombre !== undefined ? normalizeClienteOptionalString(input.nombre) : currentClient.nombre,
+      empresa: input?.empresa !== undefined ? normalizeClienteOptionalString(input.empresa) : currentClient.empresa,
+      direccion: input?.direccion !== undefined ? normalizeClienteOptionalString(input.direccion) : currentClient.direccion,
+      telefono: input?.telefono !== undefined ? normalizeClienteOptionalString(input.telefono) : currentClient.telefono,
+      email: input?.email !== undefined ? normalizeClienteOptionalString(input.email) : currentClient.email,
+      ruc_cedula: input?.ruc_cedula !== undefined ? normalizeClienteOptionalString(input.ruc_cedula) : currentClient.ruc_cedula,
       estado: input?.estado || currentClient.estado || "activo",
-      notas: input?.notas !== undefined ? String(input.notas).trim() || null : currentClient.notas,
+      notas: input?.notas !== undefined ? normalizeClienteOptionalString(input.notas) : currentClient.notas,
     };
 
     const hasRelations = await this.clienteRepository.hasRelatedDocuments(id);
@@ -48,7 +50,7 @@ export class UpdateClienteUseCase {
       throw new AppError("Nombre de contacto es obligatorio", 400);
     }
 
-    return this.clienteRepository.update({
+    const updateInput: ClienteUpdateInput = {
       id,
       nombre,
       empresa: normalizedInput.empresa,
@@ -59,6 +61,20 @@ export class UpdateClienteUseCase {
       estado: normalizedInput.estado,
       notas: normalizedInput.notas,
       userId: userId || null,
-    });
+    };
+
+    if (await this.clienteRepository.findDuplicateEmail(updateInput.email ?? null, id)) {
+      throw new AppError("Ya existe un cliente con ese email", 409);
+    }
+
+    try {
+      return await this.clienteRepository.update(updateInput);
+    } catch (error) {
+      if (error instanceof ClienteEmailConflictError) {
+        throw new AppError(error.message, 409);
+      }
+
+      throw error;
+    }
   }
 }
