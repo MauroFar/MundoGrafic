@@ -150,6 +150,13 @@ const CertificadoForm: React.FC = () => {
     const day = String(dt.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
   };
+  const formatOffsetProductionLot = (dateValue: any) => {
+    if (!dateValue) return '';
+    const dateString = String(dateValue).slice(0, 10);
+    const [year, month, day] = dateString.split('-');
+    if (!year || !month || !day) return '';
+    return `MG${year.slice(-2)}${month}${day}`;
+  };
   useEffect(() => {
     // Si no es vista (crear nuevo), solicitar al backend el número sugerido
     const fetchNextNumber = async () => {
@@ -548,7 +555,9 @@ const CertificadoForm: React.FC = () => {
           cantidad: producto.cantidad || f.cantidad,
           cantidad_despachada: orden.detalle?.terminados_cantidad_final || f.cantidad_despachada,
           codigo: producto.cod_cliente || producto.codigo_producto || orden.detalle?.codigo_producto || f.codigo,
-          lote: (orden.detalle && (orden.detalle.lote_produccion || orden.detalle.lote_produccion)) || producto.lote || f.lote,
+          lote: orden.tipo_orden === 'offset'
+            ? (formatOffsetProductionLot(orden.fecha_entrega) || f.lote)
+            : ((orden.detalle && (orden.detalle.lote_produccion || orden.detalle.lote_produccion)) || producto.lote || f.lote),
           orden_compra: orden.orden_compra || f.orden_compra,
           caracteristicas,
           // compute tamano_cm as "AnchoxAlto" in cm

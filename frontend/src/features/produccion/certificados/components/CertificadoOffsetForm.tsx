@@ -163,7 +163,7 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
           colSpan={2}
           className="w-[25%] border-b border-black px-2 py-1 text-center font-bold uppercase"
         >
-          Lote del producto
+          Lote de producción
         </td>
       </tr>
 
@@ -206,7 +206,17 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
           Cantidad enviada
         </td>
         <td className="px-2 py-1">
-          {form.cantidad_despachada}
+          {pdfMode ? (
+            form.cantidad_despachada || ""
+          ) : (
+            <input
+              aria-label="Cantidad enviada"
+              className="w-full min-w-0 bg-transparent px-1 py-0.5 text-center outline-none focus:bg-blue-50"
+              type="text"
+              value={form.cantidad_despachada || ""}
+              onChange={(event) => onChange("cantidad_despachada", event.target.value)}
+            />
+          )}
         </td>
       </tr>
     </tbody>
