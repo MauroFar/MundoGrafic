@@ -12,9 +12,9 @@ export type OffsetCertificateData = {
     defecto: string;
     cumple: boolean;
     no_cumple: boolean;
-    criticas: boolean;
-    mayores: boolean;
-    menores: boolean;
+    criticas: string;
+    mayores: string;
+    menores: string;
   }>;
   determinacion: "aprobado" | "condicionado" | "rechazado" | "";
   responsable_despacho: string;
@@ -47,9 +47,9 @@ export const crearDatosOffsetIniciales = (): OffsetCertificateData => ({
     defecto,
     cumple: false,
     no_cumple: false,
-    criticas: false,
-    mayores: false,
-    menores: false,
+    criticas: "",
+    mayores: "",
+    menores: "",
   })),
   determinacion: "",
   responsable_despacho: "",
@@ -73,12 +73,37 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
     onDatosChange({ ...datos, especificaciones });
   };
 
-  const actualizarDefecto = (index: number, field: string, value: boolean) => {
+  const actualizarDefectoCheck = (index: number, field: "cumple" | "no_cumple", value: boolean) => {
     const defectos = datos.defectos.map((row, rowIndex) =>
       rowIndex === index ? { ...row, [field]: value } : row,
     );
     onDatosChange({ ...datos, defectos });
   };
+
+  const actualizarDefectoValor = (
+    index: number,
+    field: "criticas" | "mayores" | "menores",
+    value: string,
+  ) => {
+    const defectos = datos.defectos.map((row, rowIndex) =>
+      rowIndex === index ? { ...row, [field]: value } : row,
+    );
+    onDatosChange({ ...datos, defectos });
+  };
+
+  const calcularTotalDefectos = (field: "criticas" | "mayores" | "menores") => {
+    const valores = datos.defectos.map((row) => row[field]);
+    const total = valores.reduce((sum, value) => {
+      const normalized = value.trim().replace(/^(?:\+-|±)\s*/, "").replace(",", ".");
+      const parsed = Number(normalized);
+      return sum + (Number.isFinite(parsed) ? Math.abs(parsed) : 0);
+    }, 0);
+
+    return valores.some((value) => value.trim() !== "") ? `+-${Number(total.toFixed(2))}` : "";
+  };
+  const totalCriticas = calcularTotalDefectos("criticas");
+  const totalMayores = calcularTotalDefectos("mayores");
+  const totalMenores = calcularTotalDefectos("menores");
 
   const fieldClass = "w-full min-w-0 bg-transparent px-2 py-1 text-sm outline-none focus:bg-blue-50";
   const formatDate = (value: string) => {
@@ -130,24 +155,23 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
 
    <section className="offset-product overflow-hidden border border-black bg-white text-[10px] text-black">
   <table className="w-full table-fixed border-collapse">
-    <thead>
-      <tr>
-        <th
-          colSpan={4}
-          className="border-b border-black bg-gray-100 py-1 text-center font-bold uppercase italic"
-        >
-          Identificación del producto
-        </th>
-      </tr>
-    </thead>
     <tbody>
-      {/* Fila 1: Nombre del producto ocupa todo el ancho */}
       <tr>
-        <td className="w-[22%] border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
-          Nombre del producto
+        <td className="w-[20%] border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
+          Producto
         </td>
         <td colSpan={3} className="border-b border-black px-2 py-1">
-          {form.referencia}
+          <div className="grid grid-cols-[2fr_1fr_1fr] divide-x divide-black">
+            <div className="min-w-0 break-words px-2">{form.referencia || ""}</div>
+            <div className="min-w-0 break-words px-2">
+              <div className="font-bold uppercase">Orden de trabajo</div>
+              <div>{form.numero_orden || ""}</div>
+            </div>
+            <div className="min-w-0 break-words px-2">
+              <div className="font-bold uppercase">Orden de compra</div>
+              <div>{form.orden_compra || ""}</div>
+            </div>
+          </div>
         </td>
       </tr>
 
@@ -283,14 +307,26 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
                 <td className="border-r border-b border-black px-1 py-0.5">{row.defecto}</td>
                 {(["cumple", "no_cumple", "criticas", "mayores", "menores"] as const).map((fieldName) => (
                   <td key={fieldName} className="border-r border-b border-black text-center">
-                    {pdfMode ? (
-                      row[fieldName] ? "X" : ""
+                    {fieldName === "cumple" || fieldName === "no_cumple" ? (
+                      pdfMode ? (
+                        row[fieldName] ? "X" : ""
+                      ) : (
+                        <input
+                          type="checkbox"
+                          aria-label={`${row.defecto} ${fieldName}`}
+                          checked={row[fieldName]}
+                          onChange={(event) => actualizarDefectoCheck(index, fieldName, event.target.checked)}
+                        />
+                      )
+                    ) : pdfMode ? (
+                      row[fieldName]
                     ) : (
                       <input
-                        type="checkbox"
+                        type="text"
                         aria-label={`${row.defecto} ${fieldName}`}
-                        checked={row[fieldName]}
-                        onChange={(event) => actualizarDefecto(index, fieldName, event.target.checked)}
+                        className="w-full min-w-0 bg-transparent px-1 py-0.5 text-center outline-none focus:bg-blue-50"
+                        value={row[fieldName]}
+                        onChange={(event) => actualizarDefectoValor(index, fieldName, event.target.value)}
                       />
                     )}
                   </td>
@@ -299,7 +335,9 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
             ))}
             <tr>
               <td colSpan={3} className="border-r border-b border-black px-1 text-right font-bold">TOTAL</td>
-              <td colSpan={3} className="border-r border-b border-black" />
+              <td className="border-r border-b border-black text-center font-bold">{totalCriticas}</td>
+              <td className="border-r border-b border-black text-center font-bold">{totalMayores}</td>
+              <td className="border-r border-b border-black text-center font-bold">{totalMenores}</td>
             </tr>
           </tbody>
         </table>
