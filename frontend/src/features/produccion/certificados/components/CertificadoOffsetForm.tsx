@@ -128,8 +128,8 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
         </div>
       </div>
 
-    <section className="offset-product overflow-hidden border border-black bg-white text-[10px] text-black">
-  <table className="w-full border-collapse table-fixed">
+   <section className="offset-product overflow-hidden border border-black bg-white text-[10px] text-black">
+  <table className="w-full table-fixed border-collapse">
     <thead>
       <tr>
         <th
@@ -141,23 +141,17 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
       </tr>
     </thead>
     <tbody>
-      {/* Fila 1: Nombre del producto (valor al frente) + Lote del producto (título) */}
+      {/* Fila 1: Nombre del producto ocupa todo el ancho */}
       <tr>
         <td className="w-[22%] border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
           Nombre del producto
         </td>
-        <td className="w-[53%] border-r border-b border-black px-2 py-1">
+        <td colSpan={3} className="border-b border-black px-2 py-1">
           {form.referencia}
-        </td>
-        <td
-          colSpan={2}
-          className="w-[25%] border-b border-black px-2 py-1 text-center font-bold uppercase"
-        >
-          Lote del producto
         </td>
       </tr>
 
-      {/* Fila 2: Código + Valor de Lote (ocupa 3 filas de alto como en la imagen) */}
+      {/* Fila 2: Código + Título de Lote del producto */}
       <tr>
         <td className="border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
           Código
@@ -167,20 +161,26 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
         </td>
         <td
           colSpan={2}
-          rowSpan={3}
-          className="border-b border-black px-2 py-1 align-middle text-center"
+          className="w-[25%] border-b border-black px-2 py-1 text-center font-bold uppercase"
         >
-          {form.lote}
+          Lote del producto
         </td>
       </tr>
 
-      {/* Fila 3: Fecha de elaboración */}
+      {/* Fila 3: Fecha de elaboración + Valor de Lote (ocupa 2 filas: elaboración y caducidad) */}
       <tr>
         <td className="border-r border-b border-black px-2 py-1 text-center font-bold uppercase">
           Fecha de elaboración
         </td>
         <td className="border-r border-b border-black px-2 py-1">
           {formatDate(form.fecha_elaboracion || "")}
+        </td>
+        <td
+          colSpan={2}
+          rowSpan={2}
+          className="border-b border-black px-2 py-1 text-center align-middle"
+        >
+          {form.lote}
         </td>
       </tr>
 
@@ -194,7 +194,7 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
         </td>
       </tr>
 
-      {/* Fila 5: Cantidad solicitada + Cantidad enviada */}
+      {/* Fila 5: Cantidad solicitada + Cantidad enviada al frente */}
       <tr>
         <td className="border-r border-black px-2 py-1 text-center font-bold uppercase">
           Cantidad solicitada
