@@ -460,16 +460,16 @@ const GenerarEtiquetasModal: React.FC<GenerarEtiquetasModalProps> = ({ orden, pr
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4" onClick={onClose}>
-      <div className="w-full max-w-6xl rounded-2xl bg-white shadow-2xl overflow-hidden" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-center justify-between bg-gradient-to-r from-indigo-700 to-blue-600 px-6 py-4 text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black bg-opacity-50 p-2 sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]" onClick={(event) => event.stopPropagation()}>
+        <div className="flex shrink-0 items-center justify-between bg-gradient-to-r from-indigo-700 to-blue-600 px-4 py-3 text-white sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
             <div className="rounded-full bg-white/20 p-2">
               <FaTag />
             </div>
             <div>
-              <h2 className="text-xl font-bold">Generar etiquetas</h2>
-              <p className="text-sm text-blue-100">Orden #{orden?.numero_orden || 'N/A'}</p>
+              <h2 className="text-base font-bold sm:text-xl">Generar etiquetas</h2>
+              <p className="text-xs text-blue-100 sm:text-sm">Orden #{orden?.numero_orden || 'N/A'}</p>
             </div>
           </div>
           <button
@@ -482,21 +482,22 @@ const GenerarEtiquetasModal: React.FC<GenerarEtiquetasModalProps> = ({ orden, pr
           </button>
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
-          <div className="p-4 sm:p-6 border-b border-gray-200 lg:border-b-0 lg:border-r bg-gray-50">
+          <div className="min-w-0 p-4 sm:p-6 border-b border-gray-200 lg:border-b-0 lg:border-r bg-gray-50">
             {renderGeneralPanel()}
 
-            <div className="mt-6 flex justify-end gap-3">
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                className="w-full rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 sm:w-auto"
                 onClick={onClose}
               >
                 Cancelar
               </button>
               <button
                 type="button"
-                className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 sm:w-auto"
                 onClick={handleOpenPreview}
               >
                 <span className="inline-flex items-center gap-2">
@@ -507,9 +508,10 @@ const GenerarEtiquetasModal: React.FC<GenerarEtiquetasModalProps> = ({ orden, pr
             </div>
           </div>
 
-          <div className="bg-white p-4 sm:p-6">
+          <div className="min-w-0 bg-white p-4 sm:p-6">
             {renderMiniPanel()}
           </div>
+        </div>
         </div>
       </div>
 
