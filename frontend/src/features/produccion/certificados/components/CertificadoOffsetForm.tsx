@@ -291,29 +291,29 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
         </table>
       </section>
 
-      <section className="offset-defects overflow-x-auto bg-white text-[10px]">
-        <table className="w-full border-collapse border-l border-t border-black">
+      <section className="offset-defects overflow-x-auto bg-white text-[10px]" >
+        <table className="w-full border-collapse border-l border-t border-black px-0 py-0">
           <thead>
             <tr>
-              <th colSpan={6} className="border-r border-b border-black py-1 text-center align-middle font-bold italic">
+              <th colSpan={6} className="border-r border-b border-black py-0 text-center align-middle font-bold italic">
                 ANÁLISIS TÉCNICO
               </th>
             </tr>
             <tr>
-              <th rowSpan={2} className="w-[48%] border-r border-b border-black p-1 align-middle">POSIBLES DEFECTOS A ENCONTRAR</th>
-              <th colSpan={2} className="border-r border-b border-black p-1 align-middle">PARÁMETRO</th>
-              <th colSpan={3} className="border-r border-b border-black p-1 align-middle">DEFECTOS DETECTADOS</th>
+              <th rowSpan={2} className="w-[48%] border-r border-b border-black p-0 align-middle">POSIBLES DEFECTOS A ENCONTRAR</th>
+              <th colSpan={2} className="border-r border-b border-black p-0 align-middle">PARÁMETRO</th>
+              <th colSpan={3} className="border-r border-b border-black p-0 align-middle">DEFECTOS DETECTADOS</th>
             </tr>
             <tr>
               {["CUMPLE", "NO CUMPLE", "CRÍTICAS", "MAYORES", "MENORES"].map((item) => (
-                <th key={item} className="border-r border-b border-black p-1 align-middle">{item}</th>
+                <th key={item} className="border-r border-b border-black p-0 align-middle">{item}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {datos.defectos.map((row, index) => (
               <tr key={row.defecto}>
-                <td className="border-r border-b border-black px-1 py-1 align-middle">{row.defecto}</td>
+                <td className="border-r border-b border-black px-0 py-0 align-middle">{row.defecto}</td>
                 {(["cumple", "no_cumple", "criticas", "mayores", "menores"] as const).map((fieldName) => (
                   <td key={fieldName} className="border-r border-b border-black px-1 py-1 text-center align-middle">
                     {fieldName === "cumple" || fieldName === "no_cumple" ? (
@@ -334,7 +334,7 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
                       <input
                         type="text"
                         aria-label={`${row.defecto} ${fieldName}`}
-                        className="w-full min-w-0 bg-transparent px-1 py-1 text-center leading-tight outline-none focus:bg-blue-50"
+                        className="w-full min-w-0 bg-transparent px-0 py-0 text-center leading-tight outline-none focus:bg-blue-50"
                         value={row[fieldName]}
                         onChange={(event) => actualizarDefectoValor(index, fieldName, event.target.value)}
                       />
@@ -344,7 +344,7 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
               </tr>
             ))}
             <tr>
-              <td colSpan={3} className="border-r border-b border-black px-1 py-1 text-right align-middle font-bold">TOTAL</td>
+              <td colSpan={3} className="border-r border-b border-black px-0 py-0 text-right align-middle font-bold">TOTAL</td>
               <td className="border-r border-b border-black py-1 text-center align-middle font-bold">{totalCriticas}</td>
               <td className="border-r border-b border-black py-1 text-center align-middle font-bold">{totalMayores}</td>
               <td className="border-r border-b border-black py-1 text-center align-middle font-bold">{totalMenores}</td>
