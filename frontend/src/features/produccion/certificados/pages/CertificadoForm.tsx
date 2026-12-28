@@ -82,7 +82,7 @@ const CertificadoForm: React.FC = () => {
     useEffect(() => {
       const onDoc = (e: MouseEvent) => {
         if (!containerRef.current) return;
-        if (!containerRef.current.contains(e.target as Node)) setOpen(false);
+        if  (!containerRef.current.contains(e.target as Node)) setOpen(false);
       };
       const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
       document.addEventListener('mousedown', onDoc);

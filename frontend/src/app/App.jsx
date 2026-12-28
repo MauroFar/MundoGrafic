@@ -42,6 +42,7 @@ import ClientesCrear from "../features/comercial/clientes/pages/ClientesCrear";
 import CotizacionItems from "../features/comercial/cotizaciones/pages/CotizacionItems";
 import RegistroOperario from "../features/produccion/registros-operario/pages/RegistroOperario";
 import PlegadorasApp from "../features/produccion/plegadoras/PlegadorasApp";
+import TroqueladosApp from "../features/produccion/troquelados/TroqueladosApp";
 
 function App() {
   // Inicializar el tema desde localStorage
@@ -154,6 +155,12 @@ function App() {
                 <PlegadorasApp />
               </PrivateRoute>
             } />
+            <Route path="/produccion/troquelados" element={
+              <PrivateRoute allowedRoles={['admin', 'ejecutivo', 'impresion', 'operador']}>
+                <TroqueladosApp />
+              </PrivateRoute>
+            } />
+
             <Route path="/productosTerminados" element={
               <PrivateRoute allowedRoles={['admin', 'ejecutivo', 'impresion']}>
                 <ProductosTerminados />
