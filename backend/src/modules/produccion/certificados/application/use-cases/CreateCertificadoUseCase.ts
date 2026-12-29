@@ -21,6 +21,7 @@ export class CreateCertificadoUseCase {
       lote_despacho:       body.lote_despacho        ?? null,
       tamano_cm:           body.tamano_cm            ?? null,
       orden_compra:        body.orden_compra         ?? null,
+      numero_orden:        body.numero_orden         ?? null,
       inspeccionado_por:   body.inspeccionado_por    ?? null,
       observaciones:       body.observaciones        ?? null,
       aprobado_area:       body.aprobado_area        ?? null,

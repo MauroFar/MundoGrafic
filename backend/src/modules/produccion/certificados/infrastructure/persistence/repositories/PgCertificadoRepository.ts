@@ -72,9 +72,9 @@ export class PgCertificadoRepository implements CertificadoRepository {
            numero_certificado, fecha_creacion, fecha_elaboracion, fecha_caducidad,
            cliente_nombre, referencia, material, descripcion, cantidad, codigo,
            lote, cantidad_despachada, lote_despacho, tamano_cm, orden_compra,
-           inspeccionado_por, observaciones, aprobado_area, recepcion_area,
+           inspeccionado_por, observaciones, aprobado_area, recepcion_area, numero_orden,
            created_by, created_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,now())
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,now())
          RETURNING id, numero_certificado`,
         [
           input.numero_certificado ?? null,
@@ -96,6 +96,7 @@ export class PgCertificadoRepository implements CertificadoRepository {
           input.observaciones ?? null,
           input.aprobado_area ?? null,
           input.recepcion_area ?? null,
+          input.numero_orden ?? null,
           input.created_by ?? null,
         ],
       );
@@ -122,9 +123,10 @@ export class PgCertificadoRepository implements CertificadoRepository {
            lote_despacho      = $12, tamano_cm       = $13,
            orden_compra       = $14, inspeccionado_por = $15,
            observaciones      = $16, aprobado_area   = $17,
-           recepcion_area     = $18, updated_by      = $19,
+           recepcion_area     = $18, numero_orden    = $19,
+           updated_by         = $20,
            updated_at         = now()
-         WHERE id = $20`,
+         WHERE id = $21`,
         [
           input.fecha_creacion ?? null,
           input.fecha_elaboracion ?? null,
@@ -144,6 +146,7 @@ export class PgCertificadoRepository implements CertificadoRepository {
           input.observaciones ?? null,
           input.aprobado_area ?? null,
           input.recepcion_area ?? null,
+          input.numero_orden ?? null,
           input.updated_by ?? null,
           id,
         ],

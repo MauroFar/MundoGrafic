@@ -135,6 +135,19 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
       )}
     </label>
   );
+  const editableValue = (label: string, key: string, type = "text", inputClass = "w-full min-w-0 bg-transparent px-2 py-1 outline-none focus:bg-blue-50") => (
+    pdfMode ? (
+      <span>{type === "date" ? formatDate(form[key] || "") : form[key] || ""}</span>
+    ) : (
+      <input
+        aria-label={label}
+        className={inputClass}
+        type={type}
+        value={type === "date" ? String(form[key] || "").slice(0, 10) : form[key] || ""}
+        onChange={(event) => onChange(key, event.target.value)}
+      />
+    )
+  );
 
   return (
     <div
@@ -176,14 +189,14 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
         </td>
         <td colSpan={3} className="border-b border-black px-2 py-1">
           <div className="grid grid-cols-[2fr_1fr_1fr] divide-x divide-black">
-            <div className="min-w-0 break-words px-2">{form.referencia || ""}</div>
+            <div className="min-w-0 break-words px-2">{editableValue("Producto", "referencia")}</div>
             <div className="min-w-0 break-words px-2">
               <div className="font-bold uppercase">Orden de trabajo</div>
-              <div>{form.numero_orden || ""}</div>
+              <div>{editableValue("Orden de trabajo", "numero_orden")}</div>
             </div>
             <div className="min-w-0 break-words px-2">
               <div className="font-bold uppercase">Orden de compra</div>
-              <div>{form.orden_compra || ""}</div>
+              <div>{editableValue("Orden de compra", "orden_compra")}</div>
             </div>
           </div>
         </td>
@@ -195,7 +208,7 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
           Código
         </td>
         <td className="border-r border-b border-black px-2 py-1">
-          {form.codigo}
+          {editableValue("Código", "codigo")}
         </td>
         <td
           colSpan={2}
@@ -211,14 +224,14 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
           Fecha de elaboración
         </td>
         <td className="border-r border-b border-black px-2 py-1 ">
-          {formatDate(form.fecha_elaboracion || "")}
+          {editableValue("Fecha de elaboración", "fecha_elaboracion", "date")}
         </td>
         <td
           colSpan={2}
           rowSpan={2}
           className="border-b border-black px-2 py-1 text-center align-middle text-[20px] font-semibold no-underline"
         >
-          {form.lote}
+          {editableValue("Lote de producción", "lote", "text", "w-full min-w-0 bg-transparent text-center text-[20px] font-semibold outline-none focus:bg-blue-50")}
         </td>
       </tr>
 
@@ -228,7 +241,7 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
           Fecha de caducidad
         </td>
         <td className="border-r border-b border-black px-2 py-1">
-          {formatDate(form.fecha_caducidad || "")}
+          {editableValue("Fecha de caducidad", "fecha_caducidad", "date")}
         </td>
       </tr>
 
@@ -238,7 +251,7 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
           Cantidad solicitada
         </td>
         <td className="border-r border-black px-2 py-1">
-          {form.cantidad}
+          {editableValue("Cantidad solicitada", "cantidad")}
         </td>
         <td className="border-r border-black px-2 py-1 text-center font-bold uppercase">
           Cantidad enviada
@@ -295,18 +308,18 @@ const CertificadoOffsetForm: React.FC<Props> = ({ form, datos, onChange, onDatos
         <table className="w-full border-collapse border-l border-t border-black px-0 py-0">
           <thead>
             <tr>
-              <th colSpan={6} className="border-r border-b border-black py-0 text-center align-middle font-bold italic">
+              <th colSpan={6} className="border-r border-b border-black py-1 text-center align-middle font-bold italic">
                 ANÁLISIS TÉCNICO
               </th>
             </tr>
             <tr>
-              <th rowSpan={2} className="w-[48%] border-r border-b border-black p-0 align-middle">POSIBLES DEFECTOS A ENCONTRAR</th>
-              <th colSpan={2} className="border-r border-b border-black p-0 align-middle">PARÁMETRO</th>
-              <th colSpan={3} className="border-r border-b border-black p-0 align-middle">DEFECTOS DETECTADOS</th>
+              <th rowSpan={2} className="w-[48%] border-r border-b border-black py-1 align-middle">POSIBLES DEFECTOS A ENCONTRAR</th>
+              <th colSpan={2} className="border-r border-b border-black py-1 align-middle">PARÁMETRO</th>
+              <th colSpan={3} className="border-r border-b border-black py-1 align-middle">DEFECTOS DETECTADOS</th>
             </tr>
             <tr>
               {["CUMPLE", "NO CUMPLE", "CRÍTICAS", "MAYORES", "MENORES"].map((item) => (
-                <th key={item} className="border-r border-b border-black p-0 align-middle">{item}</th>
+                <th key={item} className="border-r border-b border-black py-1 align-middle">{item}</th>
               ))}
             </tr>
           </thead>

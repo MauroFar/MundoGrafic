@@ -15,6 +15,12 @@ const getLocalDateString = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
+const addOneYear = (dateString: string) => {
+  const [year, month, day] = dateString.split('-').map(Number);
+  if (!year || !month || !day) return '';
+  return getLocalDateString(new Date(year + 1, month - 1, day));
+};
+
 const CertificadoForm: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -24,13 +30,14 @@ const CertificadoForm: React.FC = () => {
   const tipoInicial = initialState.tipo_certificado === 'offset' || initialState.orden?.tipo_orden === 'offset'
     ? 'offset'
     : 'digital';
+  const fechaElaboracionInicial = getLocalDateString(new Date());
 
   const [form, setForm] = useState<any>({
     tipo_certificado: tipoInicial,
     datos_offset: crearDatosOffsetIniciales(),
     numero_certificado: esVista ? '' : null,
-    fecha_elaboracion: getLocalDateString(new Date()),
-    fecha_caducidad: '',
+    fecha_elaboracion: esVista ? '' : fechaElaboracionInicial,
+    fecha_caducidad: esVista ? '' : addOneYear(fechaElaboracionInicial),
       fecha_creacion: esVista ? '' : getLocalDateString(new Date()),
     cliente: '',
     referencia: '',
@@ -57,7 +64,6 @@ const CertificadoForm: React.FC = () => {
   });
 
   const [saving, setSaving] = useState(false);
-  const [fechaCaducidadManual, setFechaCaducidadManual] = useState(false);
   const [catalogoCaracteristicas, setCatalogoCaracteristicas] = useState<any[]>([]);
   const caracteristicasOrden = ['LARGO','ANCHO','ALTO','ESPESOR'];
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -311,6 +317,9 @@ const CertificadoForm: React.FC = () => {
             return {
               ...f,
               fecha_creacion: data.fecha_creacion ? formatDateForInput(data.fecha_creacion) : (data.created_at ? formatDateForInput(data.created_at) : f?.fecha_creacion),
+              fecha_elaboracion: data.fecha_elaboracion ? String(data.fecha_elaboracion).slice(0, 10) : f?.fecha_elaboracion,
+              fecha_caducidad: data.fecha_caducidad ? String(data.fecha_caducidad).slice(0, 10) : f?.fecha_caducidad,
+              numero_orden: data.numero_orden ?? f?.numero_orden ?? '',
               cliente: data.cliente_nombre || f?.cliente,
               referencia: data.referencia || data.producto_cod_mg || f?.referencia,
               material: data.material || data.producto_descripcion || f?.material,
@@ -331,9 +340,6 @@ const CertificadoForm: React.FC = () => {
           } catch (e) {}
         });
 
-        // Si la API trajo fecha_caducidad, dejamos el valor como base inicial,
-        // pero permitimos recalcular automáticamente si el usuario cambia la fecha de elaboración.
-        setFechaCaducidadManual(false);
       } catch (err) {
         console.error("Error en el frontend");
         alert('Error cargando certificado');
@@ -726,29 +732,6 @@ const CertificadoForm: React.FC = () => {
     setPreviewUrl(null);
   };
 
-  // Helper: sumar 1 año completo a la fecha de elaboración sin movernos por timezone
-  const addOneYear = (dateStr: string) => {
-    if (!dateStr) return '';
-
-    const [year, month, day] = dateStr.split('-').map(Number);
-    if (!year || !month || !day) return '';
-
-    const base = new Date(year, month - 1, day);
-    const next = new Date(base.getFullYear() + 1, base.getMonth(), base.getDate());
-
-    return getLocalDateString(next);
-  };
-
-  // Si la fecha de elaboración cambia y el usuario no editó la fecha de caducidad, auto-asignar +1 año
-  useEffect(() => {
-    const fechElab = form.fecha_elaboracion;
-    if (!fechElab) return;
-    if (!fechaCaducidadManual) {
-      const nueva = addOneYear(fechElab);
-      setForm((f:any) => ({ ...f, fecha_caducidad: nueva }));
-    }
-  }, [form.fecha_elaboracion, fechaCaducidadManual]);
-
   const guardarCertificado = async () => {
     setSaving(true);
     try {
@@ -946,16 +929,6 @@ const CertificadoForm: React.FC = () => {
   const actualizar = (campo: string, valor: any) => {
     setForm((f:any) => {
       const next = { ...f, [campo]: valor };
-
-      if (campo === 'fecha_elaboracion' && valor) {
-        next.fecha_caducidad = addOneYear(String(valor));
-        setFechaCaducidadManual(false);
-      }
-
-      if (campo === 'fecha_caducidad') {
-        setFechaCaducidadManual(Boolean(valor));
-      }
-
       return next;
     });
   };

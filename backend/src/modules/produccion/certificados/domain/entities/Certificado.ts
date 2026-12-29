@@ -16,6 +16,7 @@ export interface Certificado {
   lote_despacho: string | null;
   tamano_cm: string | null;
   orden_compra: string | null;
+  numero_orden?: string | null;
   inspeccionado_por: string | null;
   observaciones: string | null;
   aprobado_area: string | null;
@@ -64,6 +65,7 @@ export interface CertificadoCreateInput {
   lote_despacho?: string | null;
   tamano_cm?: string | null;
   orden_compra?: string | null;
+  numero_orden?: string | null;
   inspeccionado_por?: string | null;
   observaciones?: string | null;
   aprobado_area?: string | null;

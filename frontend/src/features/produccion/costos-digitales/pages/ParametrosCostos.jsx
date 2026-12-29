@@ -36,6 +36,91 @@ const emptyOperativo = { concepto: '', tipo_cobro: 'metro', costo_fijo: '', esta
 const emptyMargen = { nombre: '', porcentaje: '', activo: true, orden: 1 };
 const emptyPlazo = { nombre: '', dias: '', recargo_porcentaje: '', activo: true, orden: 1 };
 
+const offsetTabsConfig = {
+  'tipos-producto': {
+    formTitle: 'Nuevo tipo de producto',
+    listTitle: 'Tipos de producto Offset',
+    fields: [
+      { type: 'text', label: 'Nombre', placeholder: 'Ej: Caja plegadiza' },
+      { type: 'checkbox', label: 'Activo', checked: true },
+    ],
+    columns: ['Nombre', 'Estado', 'Acciones'],
+  },
+  materiales: {
+    formTitle: 'Nuevo material / papel',
+    listTitle: 'Materiales y papeles registrados',
+    fields: [
+      { type: 'text', label: 'Nombre del material o papel', placeholder: 'Ej: Couche 300 g' },
+      { type: 'text', label: 'Unidad', placeholder: 'Ej: Pliego' },
+      {
+        type: 'select',
+        label: 'Tipo de cobro',
+        options: [
+          ['pliego', 'Por pliego'],
+          ['fijo', 'Costo fijo'],
+          ['millar', 'Por millar'],
+        ],
+      },
+      { type: 'product-types' },
+      { type: 'number', label: 'Costo por unidad ($)', placeholder: '0.00' },
+      { type: 'number', label: 'Orden de aparición', placeholder: '1' },
+      { type: 'select', label: 'Estado', options: [['Activo', 'Activo'], ['Inactivo', 'Inactivo']] },
+    ],
+    columns: ['Nombre', 'Unidad', 'Tipo cobro', 'Costo', 'Orden', 'Estado', 'Acciones'],
+  },
+  procesos: {
+    formTitle: 'Nuevo proceso o acabado',
+    listTitle: 'Procesos y acabados Offset',
+    fields: [
+      { type: 'text', label: 'Nombre del proceso o acabado', placeholder: 'Ej: Plastificado' },
+      {
+        type: 'select',
+        label: 'Campo en la cotización',
+        options: [
+          ['impresion', 'Impresión'],
+          ['terminado', 'Acabado'],
+          ['otro', 'Otros'],
+        ],
+      },
+      {
+        type: 'select',
+        label: 'Tipo de cobro',
+        options: [
+          ['pliego', 'Por pliego'],
+          ['fijo', 'Costo fijo'],
+          ['millar', 'Por millar'],
+        ],
+      },
+      { type: 'product-types' },
+      { type: 'number', label: 'Precio ($)', placeholder: '0.00' },
+      { type: 'number', label: 'Orden de aparición', placeholder: '1' },
+      { type: 'select', label: 'Estado', options: [['Activo', 'Activo'], ['Inactivo', 'Inactivo']] },
+    ],
+    columns: ['Nombre', 'Campo en cotización', 'Tipo', 'Precio', 'Orden', 'Estado', 'Acciones'],
+  },
+  operativos: {
+    formTitle: 'Nuevo costo operativo',
+    listTitle: 'Costos operativos y fijos',
+    fields: [
+      { type: 'text', label: 'Nombre del concepto', placeholder: 'Ej: Preparación de prensa' },
+      {
+        type: 'select',
+        label: 'Tipo de cobro',
+        options: [
+          ['pliego', 'Por pliego'],
+          ['fijo', 'Costo fijo'],
+          ['millar', 'Por millar'],
+        ],
+      },
+      { type: 'product-types' },
+      { type: 'number', label: 'Costo ($)', placeholder: '0.00' },
+      { type: 'number', label: 'Orden de aparición', placeholder: '1' },
+      { type: 'select', label: 'Estado', options: [['Activo', 'Activo'], ['Inactivo', 'Inactivo']] },
+    ],
+    columns: ['Concepto', 'Tipo cobro', 'Costo', 'Orden', 'Estado', 'Acciones'],
+  },
+};
+
 
 const ParametrosCostos = () => {
   const navigate = useNavigate();
@@ -1265,6 +1350,101 @@ const ParametrosCostos = () => {
     </div>
   );
 
+  const renderOffsetTab = () => {
+    const section = offsetTabsConfig[activeTab];
+    if (!section) return null;
+
+    return (
+      <div>
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sky-800">
+          <FaCheckCircle className="mt-0.5 shrink-0" />
+          <p className="text-sm">
+            Esta es la interfaz de Offset. Los campos y acciones se habilitarán cuando se conecten el backend y la base de datos.
+          </p>
+        </div>
+
+        <div className="grid xl:grid-cols-[380px_1fr] gap-6">
+          <form onSubmit={(event) => event.preventDefault()} className="bg-slate-50 border border-slate-200 rounded-2xl p-5">
+            <h3 className="text-xl font-bold text-gray-800 mb-4">{section.formTitle}</h3>
+            <fieldset disabled className="min-w-0 space-y-4 border-0 p-0">
+              {section.fields.map((field) => (
+                <div key={field.label || field.type}>
+                  {field.type === 'checkbox' ? (
+                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                      <input type="checkbox" defaultChecked={field.checked} />
+                      {field.label}
+                    </label>
+                  ) : field.type === 'product-types' ? (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Aplica a productos</label>
+                      <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-gray-500">
+                        Los tipos de producto se podrán seleccionar cuando se configure este catálogo.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">{field.label}</label>
+                      {field.type === 'select' ? (
+                        <select className="w-full border border-slate-300 rounded-lg px-3 py-2">
+                          <option value="">Selecciona una opción</option>
+                          {field.options.map(([value, label]) => (
+                            <option key={value} value={value}>{label}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type={field.type}
+                          min={field.type === 'number' ? '0' : undefined}
+                          step={field.type === 'number' ? '0.01' : undefined}
+                          placeholder={field.placeholder}
+                          className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+              ))}
+
+              <button
+                type="submit"
+                disabled
+                className="w-full bg-sky-600 text-white font-semibold py-2.5 rounded-lg disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                Guardar
+              </button>
+            </fieldset>
+          </form>
+
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="bg-slate-100 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-bold text-gray-800">{section.listTitle}</h3>
+              <span className="text-sm text-slate-600">0 registros</span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead className="bg-slate-50 text-left">
+                  <tr>
+                    {section.columns.map((column) => (
+                      <th key={column} className="px-4 py-3 font-semibold text-slate-700">{column}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-t border-slate-200">
+                    <td colSpan={section.columns.length} className="px-4 py-8 text-center text-gray-500">
+                      Los registros de Offset aparecerán aquí cuando se conecte el backend.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const tabs = [
     { id: 'tipos-producto', label: 'Tipo Producto', icon: <FaCog /> },
     { id: 'materiales', label: 'Materiales / Papeles', icon: <FaCog /> },
@@ -1639,19 +1819,33 @@ const ParametrosCostos = () => {
               </div>
               <div>
                 <h2 className="text-2xl font-bold">Área Offset</h2>
-                <p className="text-sky-50 text-sm">Configuración pendiente de implementación</p>
+                <p className="text-sky-50 text-sm">Administración de materiales, procesos y costos operativos</p>
               </div>
             </div>
           </div>
 
-          <div className="p-8 text-center">
-            <div className="flex items-center justify-center w-20 h-20 rounded-full bg-sky-100 text-sky-600 mx-auto mb-4">
-              <FaCheckCircle className="text-3xl" />
+          <div className="p-5 border-b border-slate-200">
+            <div className="flex flex-wrap gap-3">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg font-semibold transition-colors ${
+                    activeTab === tab.id
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {tab.icon}
+                  {tab.label}
+                </button>
+              ))}
             </div>
-            <h3 className="text-2xl font-bold text-gray-800 mb-2">Offset en desarrollo</h3>
-            <p className="text-gray-600 max-w-xl mx-auto">
-              La interfaz específica de Offset se implementará más adelante. Por ahora se está trabajando la estructura y el CRUD para Digital.
-            </p>
+          </div>
+
+          <div className="p-6">
+            {renderOffsetTab()}
           </div>
         </div>
       )}
