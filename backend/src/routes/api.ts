@@ -65,6 +65,7 @@ export default (client: Database, identityAccess: IdentityAccessModule) => {
   console.log("   ✅ /api/lista-pedidos");
   console.log("   ✅ /api/permisos");
   console.log("   ✅ /api/digital-costos");
+  console.log("   ✅ /api/offset-costos");
   console.log("   ✅ /api/chat");
   console.log("   ✅ /api/upload");
   console.log("   ✅ /api/certificados");
